@@ -83,7 +83,9 @@ export class Attack {
     const light=(1-end)*(.26+.74*rush);
     this.key.position.set(-.29*side,.14,-distance+.16);this.key.intensity=.225*light;
     this.rim.position.set(.26*side,.13,-distance-.21);this.rim.intensity=.96*light;
-    this.lens.aspect=innerWidth/innerHeight;this.lens.updateProjectionMatrix();
+    this.lens.aspect=renderer.domElement.clientWidth/renderer.domElement.clientHeight;
+    this.lens.fov=this.lens.aspect<1?Math.min(94,57/this.lens.aspect):57;
+    this.lens.updateProjectionMatrix();
     this.world.style.setProperty('--cut',String(end*.99));
     const clear=renderer.autoClear;
     renderer.autoClear=false;renderer.clearDepth();

@@ -59,7 +59,11 @@ export function candidates(map,s,p){
   for(const [id,point] of Object.entries(map.stations)){
     if(id==='camera'){
       const {wx,wz,dx,dz}=mapDetails(map).stationMounts.camera;
-      add('station',id,{x:wx-dx*.98,z:wz-dz*.98},'Ofis · Kameraları izle');
+      // Both keyboards work from the front and sides of the console.
+      const along=clamp((p.x-wx)*dz-(p.z-wz)*dx,-.78,.78);
+      const x=wx-dx*.98+along*dz,z=wz-dz*.98-along*dx;
+      const d=Math.hypot(p.x-x,p.z-z);
+      if(d<3.25&&visible(map,s.doors,p,{x,z}))choices.push({kind:'station',id,x,z,d,label:'Kameraları izle'});
     }else add('station',id,atPair(point),STATIONS[id]);
   }
   map.doors.forEach((door,i)=>add('door',i,door,door.label+' • '+(s.doors[i]?'kapat':'aç')));

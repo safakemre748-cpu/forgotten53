@@ -1,16 +1,19 @@
 import './icons.js';
+import {fitDisplay,mobileControls,toggleScreen} from './mobile.js';
 import {getMap,roomAt} from './maps.js';
 import {ITEMS,mission,clamp,distance} from './rules.js';
 import {Soundscape} from './audio.js';
 import {Voice} from './voice.js';
 import {assetUrl,content,drawPlan,esc,keyName,level,DEFAULT_KEYS,LABELS,statusName} from './menu.js';
 
-const $=id=>document.getElementById(id),modal=$('modal'),touch=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>1;
+const $=id=>document.getElementById(id),modal=$('modal');
+let touch=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0;
 const storage={
  read(key,fallback,session=false){try{return JSON.parse((session?sessionStorage:localStorage).getItem('forgotten.'+key))??fallback;}catch{return fallback;}},
  write(key,data,session=false){try{(session?sessionStorage:localStorage).setItem('forgotten.'+key,JSON.stringify(data));}catch{}}
 };
-const settings={quality:touch?'low':'high',shadow:touch?'off':'medium',fps:touch?30:60,range:68,volume:65,sensitivity:1.35,fov:74,scare:.45,shake:true,mic:false,...storage.read('settings',{})};
+const settings={touch,quality:touch?'low':'high',shadow:touch?'off':'medium',fps:touch?30:60,range:68,volume:65,sensitivity:1.35,fov:74,scare:.45,shake:true,mic:false,...storage.read('settings',{})};
+touch=settings.touch;
 settings.keys={...DEFAULT_KEYS,...settings.keys};
 const profile={name:'Araştırmacı',variant:0,skin:0,lamp:0,map:'hospital',level:'normal',...storage.read('profile',{})};
 const stats={xp:0,matches:0,wins:0,rescues:0,completed:[],archive:[],...storage.read('stats',{})};
@@ -19,7 +22,7 @@ const sound=new Soundscape();let socket,room=null,self='',s=null,view=null,page=
 let credential=storage.read('session',null,true),rebind='',toastTimer,loadingMatch='',failedMatch='',lastRender=0,lastHUD=0,drag=null,ending='';
 const standalone=Boolean(globalThis.forgottenSolo);
 let soloSession=null,localHosts=[],inviteHost='';
-let muted=storage.read('muted',false),voice=null,crouch=false,mobileRun=false,joy={f:0,s:0},selectedOption=0,wonkyLock=false;
+let muted=storage.read('muted',false),voice=null,crouch=false,selectedOption=0,wonkyLock=false;
 const keys=new Set(),invite=(new URL(location.href).searchParams.get('room')||'').toUpperCase().slice(0,6);
 function saveUser(){storage.write('profile',profile);storage.write('settings',settings);storage.write('muted',muted);home();}
 function soundLevel(){sound.volume(muted?0:settings.volume/100);voice?.volume(muted?0:settings.volume/100);}
@@ -55,7 +58,7 @@ function paint(){
  if(page==='board'&&view)drawPlan(view.map,s,self);
  if(page==='chat'){const hist=$('chatHistory');hist.scrollTop=hist.scrollHeight;document.querySelector('#chatform input')?.focus();}
 }
-function idle(){keys.clear();mobileRun=false;joy={f:0,s:0};drag=null;voice?.release();}
+function idle(){keys.clear();pad.reset();drag=null;voice?.release();}
 function openPage(next,track=true){
  if(page&&page!==next&&track)pages.push(page);
  const wasOpen=modal.open;page=next;rebind='';idle();
@@ -74,7 +77,7 @@ function lockMouse(){if(!view||view.feed>=0||touch||modal.open||document.pointer
  try{const result=$('game').requestPointerLock?.();result?.catch(()=>{wonkyLock=true;toast('Bakmak için sahneye basılı tutup sürükle.');});}catch{wonkyLock=true;}}
 modal.addEventListener('cancel',e=>{e.preventDefault();back();});
 function resetGame(){
- loadingMatch='';failedMatch='';ending='';view?.dispose();view=null;s=null;code='';crouch=false;mobileRun=false;selectedOption=0;idle();
+ loadingMatch='';failedMatch='';ending='';view?.dispose();view=null;s=null;code='';crouch=false;selectedOption=0;idle();
  voice?.close();voice=null;
  if(document.pointerLockElement)document.exitPointerLock();closePage(false);$('home').hidden=false;$('world').hidden=true;$('loading').hidden=true;$('chatlog').textContent='';
  sound.tick({dt:0,playing:false});home();
@@ -155,15 +158,16 @@ function onMessage(d){
 async function launch(initial){
  const match=initial.match;loadingMatch=match;closePage(false);$('home').hidden=true;$('world').hidden=true;
  const loading=$('loading');loading.hidden=false;loading.style.backgroundImage=`linear-gradient(0deg,#09100ff0,#10141255),url(${assetUrl(initial.map+'.jpg')})`;
- $('loadTitle').textContent=getMap(initial.map).name;$('loadInfo').textContent=initial.players.map(q=>q.name).join(' · ');$('loadTip').textContent='Tab · Haritada O işareti Ofis’i gösterir. Bilgisayara yaklaş ve E ile kameraları izle.';$('loadBar').value=1;
+ $('loadTitle').textContent=getMap(initial.map).name;$('loadInfo').textContent=initial.players.map(q=>q.name).join(' · ');
+ $('loadTip').textContent=touch?'Haritadaki O işaretine git. Ofis’teki bilgisayara yaklaş ve Etkileş’e dokun. Kameralar elektriksiz çalışır.':'Tab · Haritadaki O işaretine git. Ofis bilgisayarında E ile kameraları aç. Elektrik gerekmez.';$('loadBar').value=1;
  if(room?.solo)send({t:'pause',on:true},true);
  try{
   const {GameView}=await import('./view.js');$('loadBar').value=2;await GameView.load();
   if(loadingMatch!==match)return;$('loadBar').value=3;await new Promise(requestAnimationFrame);if(loadingMatch!==match)return;
   view=new GameView($('game'),s,self,settings,sound);$('loadBar').value=4;loading.hidden=true;$('world').hidden=false;view.resize();loadingMatch='';
-  for(const button of document.querySelectorAll('[data-touch="voice"],[data-touch="chat"]'))button.hidden=!!room?.solo;
+  pad.team(!room?.solo);
   if(room?.solo)send({t:'pause',on:false},true);
-  if(s.phase!=='playing')endGame();else toast(touch?'Sol kumandayla yürü, sağda sürükleyerek bak.':'Sahneye tıkla · WASD ile yürü · Tab ile krokiyi aç.');
+  if(s.phase!=='playing')endGame();else toast(touch?'Soldan yürü, sağda kaydırarak bak. Koşmak için kolu ileri it.':'Sahneye tıkla · WASD ile yürü · Tab ile krokiyi aç.');
  }catch(e){console.error(e);failedMatch=match;send({t:'leave'},true);cleanup();toast('3B sahne açılamadı. WebGL 2 destekli bir tarayıcıda donanım hızlandırmayı etkinleştir.');}
 }
 function endGame(){
@@ -239,12 +243,13 @@ function dispatch(id){
  }
  case 'read':openPage('document');return;
  case 'readArchive':recordId=s.map;openPage('record');return;
+ case 'interact':interact();return;
  case 'next':selectedOption++;return;
  case 'ping':action('ping');back();return;
  case 'refresh':send({t:'list'});return;
  case 'servers':openPage('servers');send({t:'list'});return;
  case 'audio':muted=!muted;soundLevel();saveUser();return;
- case 'fullscreen':(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.())?.catch(()=>toast('Tam ekran bu tarayıcıda kullanılamıyor.'));return;
+ case 'fullscreen':toggleScreen(toast);return;
  default:openPage(id);return;
  }
 }
@@ -285,6 +290,7 @@ document.addEventListener('change',e=>{
  if((page==='solo'||page==='create')&&n==='map'){const map=getMap(el.value),card=document.querySelector('.mapcard');card.style.backgroundImage=`linear-gradient(0deg,#0c1513ee,transparent),url(${assetUrl(map.id+'.jpg')})`;card.querySelector('strong').textContent=map.name;}
  if(page!=='settings'||!(n in settings))return;
  settings[n]=el.type==='checkbox'?el.checked:['quality','shadow'].includes(n)?el.value:Number(el.value);
+ if(n==='touch'){touch=settings.touch;idle();pad.setEnabled(touch);}
  if(n==='mic'&&!settings.mic){voice?.close();voice=null;}soundLevel();view?.config(settings);saveUser();
 });
 function control(name){
@@ -309,30 +315,30 @@ document.addEventListener('keydown',e=>{
 });
 document.addEventListener('keyup',e=>{keys.delete(e.code);if(e.code===settings.keys.voice)voice?.release();});
 window.addEventListener('blur',idle);document.addEventListener('visibilitychange',()=>{if(document.hidden&&view&&!modal.open&&s?.phase==='playing')openPage('pause');});
-window.addEventListener('resize',()=>view?.resize());
+
 document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement&&view&&view.feed<0&&!modal.open&&s?.phase==='playing'&&!touch)openPage('pause');});
-$('game').addEventListener('pointerdown',e=>{if(!view||view.feed>=0||modal.open)return;unlock();if(e.pointerType==='mouse'&&!wonkyLock){lockMouse();}drag={id:e.pointerId,x:e.clientX,y:e.clientY};$('game').setPointerCapture?.(e.pointerId);});
+$('game').addEventListener('pointerdown',e=>{if(!view||view.feed>=0||modal.open||drag)return;unlock();if(e.pointerType==='mouse'&&!wonkyLock){lockMouse();}drag={id:e.pointerId,x:e.clientX,y:e.clientY,scale:e.pointerType==='touch'?clamp(1180/Math.min(view.width,view.height),1.7,3.9):1};$('game').setPointerCapture?.(e.pointerId);});
 document.addEventListener('pointermove',e=>{if(!view||view.feed>=0||modal.open)return;
  if(document.pointerLockElement){view.look(e.movementX,e.movementY);return;}
- if(drag?.id===e.pointerId){view.look((e.clientX-drag.x)*(touch?2.3:1),(e.clientY-drag.y)*(touch?2.3:1));drag.x=e.clientX;drag.y=e.clientY;}
+ if(drag?.id===e.pointerId){view.look((e.clientX-drag.x)*drag.scale,(e.clientY-drag.y)*drag.scale);drag.x=e.clientX;drag.y=e.clientY;}
 });
-document.addEventListener('pointerup',e=>{if(drag?.id===e.pointerId)drag=null;});
+for(const name of ['pointerup','pointercancel','lostpointercapture']){
+ $('game').addEventListener(name,e=>{if(drag?.id===e.pointerId)drag=null;});
+}
 $('game').addEventListener('wheel',e=>{if(!view)return;e.preventDefault();selectedOption+=1;},{passive:false});
-const mobileActions={interact:'Etkileş',light:'Fener',run:'Koş',crouch:'Eğil',jump:'Zıpla',use:'Kullan',reload:'Pil',drop:'Bırak',board:'Defter',chat:'Yaz',voice:'Konuş',pause:'Menü'};
-$('touchActions').innerHTML=Object.entries(mobileActions).map(([k,v])=>`<button data-touch="${k}">${v}</button>`).join('');
-$('touch').hidden=!touch;
-$('touchActions').addEventListener('pointerdown',e=>{const el=e.target.closest('button');if(!el)return;e.preventDefault();el.setPointerCapture(e.pointerId);if(el.dataset.touch==='run'){mobileRun=true;return;}control(el.dataset.touch);});
-function releaseTouch(e){const v=e.target.closest('button')?.dataset.touch;if(v==='run')mobileRun=false;if(v==='voice')voice?.release();}
-$('touchActions').addEventListener('pointerup',releaseTouch);$('touchActions').addEventListener('pointercancel',releaseTouch);
-const stick=$('stick');let stickId=null;
-function moveStick(e){const r=stick.getBoundingClientRect(),dx=(e.clientX-r.left-r.width/2)/(r.width*.34),dy=(e.clientY-r.top-r.height/2)/(r.height*.34);const norm=Math.max(1,Math.hypot(dx,dy));joy={f:-dy/norm,s:dx/norm};stick.firstElementChild.style.transform=`translate(calc(-50% + ${joy.s*24}px),calc(-50% - ${joy.f*24}px))`;}
-stick.onpointerdown=e=>{e.preventDefault();stickId=e.pointerId;stick.setPointerCapture(stickId);moveStick(e);};stick.onpointermove=e=>{if(stickId===e.pointerId)moveStick(e);};
-stick.onpointerup=stick.onpointercancel=()=>{stickId=null;joy={f:0,s:0};stick.firstElementChild.style.transform='translate(-50%,-50%)';};
+const pad=mobileControls({
+ enabled:touch,control,standUp:()=>{crouch=false;},releaseVoice:()=>voice?.release(),
+ canPlay:()=>!!view&&view.feed<0&&!modal.open&&s?.phase==='playing'
+});
+fitDisplay(()=>{
+ if(view){idle();view.resize();}
+});
 setInterval(()=>{
+ const joy=pad.axes;
  if(!view||s?.phase!=='playing')return;
  const down=k=>keys.has(settings.keys[k])?1:0,allow=!modal.open&&view.feed<0&&view.me.hidden==null;
  send({t:'input',f:allow?clamp(down('forward')-down('back')+joy.f,-1,1):0,s:allow?clamp(down('right')-down('left')+joy.s,-1,1):0,
-  yaw:view.yaw,pitch:view.pitch,run:allow&&!!(down('run')||mobileRun),crouch},true);
+  yaw:view.yaw,pitch:view.pitch,run:allow&&!!(down('run')||joy.run),crouch},true);
 },50);
 function html(id,value){const el=$(id);if(el._lastMarkup!==value){el.innerHTML=value;el._lastMarkup=value;}}
 function teamHud(p){
@@ -354,15 +360,18 @@ function teamHud(p){
 }
 function hud(){
  const p=view.me,region=roomAt(view.map,p.x,p.z),opts=view.interactions(),choice=opts[selectedOption%Math.max(1,opts.length)];
+ if(touch)pad.sync(p,crouch,view.night,!!choice);
  html('mission',`<small>${esc(region?.label||view.map.short)}</small><strong>${mission(s)}</strong>`);
  teamHud(p);
  if(page==='board')drawPlan(view.map,s,self);
  const cycle=opts.length>1?(touch?'<button class="cycle" data-go="next">Değiştir</button>':'<small>· Tekerlekle seç</small>'):'';
- html('prompt',choice?`<kbd>${touch?'Etkileş':keyName(settings.keys.interact)}</kbd> ${esc(choice.label)} ${cycle}`:'');
+ const hint=choice&&(touch?`<button class="tapPrompt" data-go="interact">${esc(choice.label)}</button>`:`<kbd>${keyName(settings.keys.interact)}</kbd> ${esc(choice.label)}`);
+ html('prompt',choice?hint+' '+cycle:'');
  html('meters',`<div class="meter">Pil <strong>%${Math.ceil(p.charge)}</strong><progress max="100" value="${Math.ceil(p.charge)}"></progress></div><div class="meter">Dayanıklılık <strong>%${Math.ceil(p.stamina)}</strong><progress max="100" value="${Math.ceil(p.stamina)}"></progress></div>`);
- html('slots',p.bag.map((item,i)=>`<button class="slot ${p.slot===i?'active':''}" data-slot="${i}"><small>${i+1}</small> ${item?ITEMS[item]:'—'}</button>`).join(''));
+ html('slots',p.bag.map((item,i)=>touch?`<button class="slot ${p.slot===i?'active':''}" data-slot="${i}" aria-label="${i+1} · ${ITEMS[item]||'Boş yuva'}"><small>${i+1}</small>${item?`<i data-i="${item}"></i>`:'–'}</button>`:`<button class="slot ${p.slot===i?'active':''}" data-slot="${i}"><small>${i+1}</small> ${item?ITEMS[item]:'—'}</button>`).join(''));
  const observer=$('observer');
- if(view.night)observer.textContent='Gece görüşü · '+(touch?'Kullan':keyName(settings.keys.use))+' ile kapat';
+ if(touch&&!view.night&&p.status==='alive'&&p.hidden==null&&p.bag[p.slot]&&p.slot!==0)observer.textContent=ITEMS[p.bag[p.slot]];
+ else if(view.night)observer.textContent='Gece görüşü · '+(touch?'Kullan':keyName(settings.keys.use))+' ile kapat';
  else if(p.status!=='alive')observer.textContent=statusName[p.status]+' · '+(view.subject?.name||'')+' · Etkileş ile oyuncu değiştir';
  else if(p.hidden!=null)observer.textContent=p.spotted?'Yaratık saklandığın yeri biliyor.':'Saklanıyorsun';
  else if(p.safe>s.time)observer.textContent='Koruma · '+Math.ceil(p.safe-s.time)+' sn';
