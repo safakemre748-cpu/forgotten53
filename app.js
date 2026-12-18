@@ -70,7 +70,7 @@ function back(){if(rebind){rebind='';paint();return;}
  if(pages.length){page=pages.pop();paint();return;}
  if(room&&!view&&room.phase==='lobby'){openPage('lobby',false);return;}closePage();if(view)lockMouse();
 }
-function lockMouse(){if(!view||touch||modal.open||document.pointerLockElement||wonkyLock)return;
+function lockMouse(){if(!view||view.feed>=0||touch||modal.open||document.pointerLockElement||wonkyLock)return;
  try{const result=$('game').requestPointerLock?.();result?.catch(()=>{wonkyLock=true;toast('Bakmak için sahneye basılı tutup sürükle.');});}catch{wonkyLock=true;}}
 modal.addEventListener('cancel',e=>{e.preventDefault();back();});
 function resetGame(){
@@ -107,12 +107,17 @@ function connect(){
  if(standalone){
   $('network').innerHTML='<b></b> Tek oyunculu · Çevrim dışı';
   $('network').classList.add('online');
-  document.querySelector('[data-go="multi"]').hidden=true;
-  document.querySelector('.kicker').innerHTML='<span></span>TEK OYUNCULU <em>/</em> HAYATTA KALMA KORKUSU';
   return;
  }
  socket=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws');
- socket.onopen=()=>{retry=0;connection(true);if(credential)send({t:'resume',...credential});else if(invite&&!room&&!page){joinCode=invite;openPage('join');}};
+ socket.onopen=()=>{
+  retry=0;connection(true);
+  if(credential)send({t:'resume',...credential});
+  else if(invite&&!room&&!page){joinCode=invite;openPage('join');}
+  else if(!room&&!page&&new URL(location.href).searchParams.has('multi')){
+    history.replaceState(null,'',location.pathname);openPage('multi');
+  }
+ };
  socket.onclose=e=>{connection(false);idle();if(e.code===4001){cleanup();toast('Oturum başka bir sekmeye geçti.');setTimeout(connect,800);return;}
  if(room)toast('Bağlantı kesildi. Aynı odaya yeniden bağlanılıyor.');setTimeout(connect,Math.min(10000,500*2**Math.min(retry++,5)));};
  socket.onerror=()=>{};socket.onmessage=e=>{let d;try{d=JSON.parse(e.data);}catch{return;}onMessage(d);};
@@ -150,7 +155,7 @@ function onMessage(d){
 async function launch(initial){
  const match=initial.match;loadingMatch=match;closePage(false);$('home').hidden=true;$('world').hidden=true;
  const loading=$('loading');loading.hidden=false;loading.style.backgroundImage=`linear-gradient(0deg,#09100ff0,#10141255),url(${assetUrl(initial.map+'.jpg')})`;
- $('loadTitle').textContent=getMap(initial.map).name;$('loadInfo').textContent=initial.players.map(q=>q.name).join(' · ');$('loadTip').textContent='İpucu · Eğilmek adımlarını sessizleştirir. Tab ile konum krokisini aç.';$('loadBar').value=1;
+ $('loadTitle').textContent=getMap(initial.map).name;$('loadInfo').textContent=initial.players.map(q=>q.name).join(' · ');$('loadTip').textContent='Tab · Haritada O işareti Ofis’i gösterir. Bilgisayara yaklaş ve E ile kameraları izle.';$('loadBar').value=1;
  if(room?.solo)send({t:'pause',on:true},true);
  try{
   const {GameView}=await import('./view.js');$('loadBar').value=2;await GameView.load();
@@ -169,7 +174,7 @@ function endGame(){
   stats.completed=[...stats.completed.slice(-99),s.match];storage.write('stats',stats);
  }
  sound.play(s.phase==='won'?'success':'fail');const id=s.match;
- setTimeout(()=>{if(s?.match===id){pages=[];openPage('result',false);}},Math.max(450,1400*settings.scare));
+ setTimeout(()=>{if(s?.match===id){pages=[];openPage('result',false);}},settings.scare&&p.status!=='escaped'?1800:550);
 }
 function event(d){
  if(d.kind==='note'||d.kind==='notice'){toast(d.text);return;}
@@ -183,8 +188,11 @@ function event(d){
  }
  if(d.kind==='document'){code=d.code;if(view&&(s?.players.length===1||d.manual))openPage('document');else toast('Nöbet kaydı bulundu. Görev defterinden oku.');return;}
  if(d.kind==='keypad'){openPage('keypad');return;}
- if(d.kind==='camera'){if(view){view.cameraFeed();toast('Kamera hattı · E ile sonraki kamera, Q ile kapat.');}return;}
- if(d.kind==='night'){if(view)view.night=!view.night;return;}
+ if(d.kind==='camera'){if(view&&view.feed<0&&view.me.status==='alive'){
+   idle();view.cameraFeed();if(document.pointerLockElement)document.exitPointerLock();
+   sound.play('ui');
+  }return;}
+ if(d.kind==='night'){if(view&&view.feed<0){view.night=!view.night;sound.play('ui');}return;}
  if(['door','pickup','power','radio'].includes(d.kind))sound.play(d.kind,{x:d.x,z:d.z});
  if(d.kind==='caught'){
   const p=s?.players.find(q=>q.id===d.id);
@@ -201,7 +209,12 @@ function interact(){
  if(c){action('interact',{kind:c.kind,id:c.id});selectedOption=0;if(c.kind==='locker')crouch=false;}
  else if(view.me.hidden==null)action('use');
 }
-function used(){if(view?.feed>=0)view.feed=-1;else action('use');}
+function cameraControl(cmd){
+ if(!view||view.feed<0)return;
+ view.desk.input(cmd);sound.play('ui');
+ if(view.feed<0){idle();lockMouse();}
+}
+function used(){if(view?.feed>=0)cameraControl('exit');else if(view?.night)view.night=false;else action('use');}
 function dispatch(id){
  switch(id){
  case 'back':back();return;
@@ -237,6 +250,7 @@ function dispatch(id){
 }
 document.addEventListener('click',e=>{
  const el=e.target.closest('button');if(!el)return;unlock();
+ if(el.dataset.cam!==undefined)return cameraControl(el.dataset.cam);
  if(el.dataset.go){sound.play('ui');dispatch(el.dataset.go);}
  if(el.dataset.room){joinCode=el.dataset.room;openPage('join');}
  if(el.dataset.record&&stats.archive.includes(el.dataset.record)){recordId=el.dataset.record;openPage('record');}
@@ -247,6 +261,16 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('submit',e=>{
  const form=e.target;e.preventDefault();unlock();const d=Object.fromEntries(new FormData(form));
+ if(form.id==='serverform'){
+  const value=d.server.trim();
+  try{
+   const url=new URL(/^https?:\/\//i.test(value)?value:'http://'+value);
+   if(!['http:','https:'].includes(url.protocol)||url.username||url.password||!url.hostname)throw Error();
+   if(!url.searchParams.has('room'))url.searchParams.set('multi','1');
+   location.assign(url.href);
+  }catch{toast('Sunucu adresini veya davet bağlantısını kontrol et.');}
+  return;
+ }
  if(form.id==='startform'||form.id==='joinform'){profile.name=String(d.name).trim()||'Araştırmacı';if(d.map)profile.map=d.map;if(d.level)profile.level=d.level;saveUser();}
  if(form.id==='startform')send({...profile,...d,t:'create',solo:page==='solo',private:d.privacy!=='public'});
  if(form.id==='joinform')send({...profile,...d,t:'join',code:d.code.trim().toUpperCase()});
@@ -274,14 +298,21 @@ document.addEventListener('keydown',e=>{
  if(rebind){e.preventDefault();if(e.code==='Escape'){rebind='';paint();return;}if(Object.entries(settings.keys).some(([k,v])=>v===e.code&&k!==rebind)){toast('Bu tuş başka bir eyleme atanmış.');return;}settings.keys[rebind]=e.code;saveUser();rebind='';paint();return;}
  if(modal.open){if(page==='board'&&e.code===settings.keys.board){e.preventDefault();back();}return;}
  if(!view)return;const id=Object.keys(settings.keys).find(k=>settings.keys[k]===e.code);
+ if(view.feed>=0){
+  const cmd=e.code==='Escape'||id==='use'?'exit':e.code==='ArrowLeft'?'prev':
+    e.code==='ArrowRight'||id==='interact'?'next':id==='light'?'ir':id==='board'?'grid':
+    /^Digit[0-9]$/.test(e.code)?String((Number(e.code.at(-1))||10)-1):null;
+  if(cmd!==null){e.preventDefault();if(!e.repeat)cameraControl(cmd);}
+  return;
+ }
  if(id||e.code==='Escape'){e.preventDefault();keys.add(e.code);if(!e.repeat)control(e.code==='Escape'?'pause':id);}
 });
 document.addEventListener('keyup',e=>{keys.delete(e.code);if(e.code===settings.keys.voice)voice?.release();});
 window.addEventListener('blur',idle);document.addEventListener('visibilitychange',()=>{if(document.hidden&&view&&!modal.open&&s?.phase==='playing')openPage('pause');});
 window.addEventListener('resize',()=>view?.resize());
-document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement&&view&&!modal.open&&s?.phase==='playing'&&!touch)openPage('pause');});
-$('game').addEventListener('pointerdown',e=>{if(!view||modal.open)return;unlock();if(e.pointerType==='mouse'&&!wonkyLock){lockMouse();}drag={id:e.pointerId,x:e.clientX,y:e.clientY};$('game').setPointerCapture?.(e.pointerId);});
-document.addEventListener('pointermove',e=>{if(!view||modal.open)return;
+document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement&&view&&view.feed<0&&!modal.open&&s?.phase==='playing'&&!touch)openPage('pause');});
+$('game').addEventListener('pointerdown',e=>{if(!view||view.feed>=0||modal.open)return;unlock();if(e.pointerType==='mouse'&&!wonkyLock){lockMouse();}drag={id:e.pointerId,x:e.clientX,y:e.clientY};$('game').setPointerCapture?.(e.pointerId);});
+document.addEventListener('pointermove',e=>{if(!view||view.feed>=0||modal.open)return;
  if(document.pointerLockElement){view.look(e.movementX,e.movementY);return;}
  if(drag?.id===e.pointerId){view.look((e.clientX-drag.x)*(touch?2.3:1),(e.clientY-drag.y)*(touch?2.3:1));drag.x=e.clientX;drag.y=e.clientY;}
 });
@@ -331,7 +362,7 @@ function hud(){
  html('meters',`<div class="meter">Pil <strong>%${Math.ceil(p.charge)}</strong><progress max="100" value="${Math.ceil(p.charge)}"></progress></div><div class="meter">Dayanıklılık <strong>%${Math.ceil(p.stamina)}</strong><progress max="100" value="${Math.ceil(p.stamina)}"></progress></div>`);
  html('slots',p.bag.map((item,i)=>`<button class="slot ${p.slot===i?'active':''}" data-slot="${i}"><small>${i+1}</small> ${item?ITEMS[item]:'—'}</button>`).join(''));
  const observer=$('observer');
- if(view.feed>=0)observer.textContent='Kamera '+(view.feed+1)+' · Etkileş ile değiştir · Kullan ile çık';
+ if(view.night)observer.textContent='Gece görüşü · '+(touch?'Kullan':keyName(settings.keys.use))+' ile kapat';
  else if(p.status!=='alive')observer.textContent=statusName[p.status]+' · '+(view.subject?.name||'')+' · Etkileş ile oyuncu değiştir';
  else if(p.hidden!=null)observer.textContent=p.spotted?'Yaratık saklandığın yeri biliyor.':'Saklanıyorsun';
  else if(p.safe>s.time)observer.textContent='Koruma · '+Math.ceil(p.safe-s.time)+' sn';

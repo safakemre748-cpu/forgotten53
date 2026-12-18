@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import {floorY,roomAt,mapDetails,WALL_DIRECTIONS as directions} from './maps.js';
 import {makeMaterials,plaque,random} from './assets/environment/materials.js';
-import {furnish,plantTree,station} from './assets/environment/fixtures.js';
+import {securityCameras} from './security.js';
+import {furnish,plantTree,station,officeDesk} from './assets/environment/fixtures.js';
 
 const TAU=Math.PI*2;
 const lampColors={hospital:0xc8dfcb,inn:0xf3c189,lab:0xb5dbdf,village:0xe5bb86,forest:0xc3d1ac};
@@ -11,7 +12,7 @@ const qualityIndex=q=>typeof q==='number'?q:(fallbackQuality[String(q).toLowerCa
 export function buildEnvironment(scene,map,settings={}) {
   const root=new THREE.Group();root.name=map.short;scene.add(root);
   const oldFog=scene.fog,oldBackground=scene.background;
-  const col=map.outdoors?(map.id==='forest'?0x25373a:0x324147):0x293335;
+  const col=0x010204;
   scene.background=new THREE.Color(col);scene.fog=new THREE.FogExp2(col,map.outdoors?.032:.026);
   const {mat,resources}=makeMaterials(map.id);
   const unitBox=new THREE.BoxGeometry(),unitCyl=new THREE.CylinderGeometry(1,1,1,12),
@@ -56,7 +57,7 @@ export function buildEnvironment(scene,map,settings={}) {
         if(!signMats.has(key)){
           const tex=plaque(title,sub,type);resources.push(tex);
           const sm=new THREE.MeshStandardMaterial({map:tex,roughness:.72,metalness:.14,emissiveMap:tex,
-            emissive: (type==='screen'||type==='exit')?0xffffff:0xccccbd,emissiveIntensity:(type==='screen'||type==='exit')?.53:.09});
+            emissive: (type==='screen'||type==='exit')?0xffffff:0xccccbd,emissiveIntensity:type==='screen'?.18:0});
           signMats.set(key,sm);
         }
         const geo=new THREE.PlaneGeometry(w,hh);geometries.add(geo);
@@ -143,7 +144,7 @@ export function buildEnvironment(scene,map,settings={}) {
         if(isStation||doorCell)continue;
         const feature=cellFeatures?.[s];
         if(feature?.type==='window')windowFixture(a);
-        else if(feature?.type==='furniture')furnish(a,room.kind,feature.variant);
+        else if(feature?.type==='furniture')furnish(a,room.office?'office':room.kind,feature.variant);
       }else{
         const a=anchor(wx,y,wz,Math.atan2(-dx,-dz)),seed=random(c*137+r*57+s*829);
         if(map.id==='forest'){
@@ -156,7 +157,7 @@ export function buildEnvironment(scene,map,settings={}) {
           for(const xx of [-1.13,.05,1.14])a.b('wood',xx,.66,-.09,.12,1.30,.105,0,0,(seed()-.5)*.10);
         }
         const feature=cellFeatures?.[s];
-        if(feature?.type==='furniture')furnish(a,room.kind,feature.variant);
+        if(feature?.type==='furniture')furnish(a,room.office?'office':room.kind,feature.variant);
       }
     }
     if(!doorCell){
@@ -197,6 +198,20 @@ export function buildEnvironment(scene,map,settings={}) {
     indicator.position.set(spot.wx-.703*spot.dx,y+1.15,spot.wz-.703*spot.dz);
     indicator.rotation.y=yaw;indicator.scale.set(.091,.032,.021);
     lockerIndicators.push(indicator);root.add(indicator);
+  }
+  const {x:ox,z:oz}=details.desk,oy=floorY(map,ox,oz);
+  officeDesk(anchor(ox,oy,oz));
+  const deskLamp=new THREE.PointLight(0xffb35e,0,5,1.7);
+  deskLamp.position.set(ox-.31,oy+1.13,oz-.29);root.add(deskLamp);
+  // The physical lens sits just behind the feed's near plane.
+  for(const cam of securityCameras(map)){
+    const a=anchor(cam.x,cam.y,cam.z,Math.atan2(cam.ax-cam.x,cam.az-cam.z));
+    const high=cam.y-floorY(map,cam.x,cam.z)>3.6;
+    a.b('steel',0,high?-2:.22,-.32,.045,high?4.23:.46,.045);
+    a.b('enamel',0,.063,-.265,.226,.176,.34,.25);
+    a.c('iron',0,.023,-.09,.083,.08,.10,Math.PI/2+.25);
+    a.c('dark',0,.007,-.035,.061,.059,.021,Math.PI/2+.25);
+    a.b('redlight',.09,.015,-.081,.016,.014,.017);
   }
   for(const [kind,[x,z]] of stationList){
     const {dx,dz,near,wx,wz}=details.stationMounts[kind],y=floorY(map,wx,wz);
@@ -274,8 +289,8 @@ export function buildEnvironment(scene,map,settings={}) {
     g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.computeVertexNormals();g.computeBoundingSphere();geometries.add(g);
     const mesh=new THREE.Mesh(g,mat[m]);mesh.receiveShadow=true;mesh.castShadow=m==='wall';root.add(mesh);
   }
-  const hemi=new THREE.HemisphereLight(map.outdoors?0xc0d6dd:0xd0e2d9,map.outdoors?0x545447:0x63645b,map.outdoors?.82:.73);
-  const moonlight=new THREE.DirectionalLight(map.outdoors?0xafcbd6:0xb6d1cb,map.outdoors?1.05:.38);
+  const hemi=new THREE.HemisphereLight(map.outdoors?0xc0d6dd:0xd0e2d9,map.outdoors?0x545447:0x63645b,0.001);
+  const moonlight=new THREE.DirectionalLight(map.outdoors?0xafcbd6:0xb6d1cb,0);
   moonlight.position.set(-13,24,-8);root.add(hemi,moonlight);
   const pool=Array.from({length:mobile?3:5},()=>{const light=new THREE.PointLight(0xffffff,0,10,2);root.add(light);return light;});
   const dustPos=new Float32Array((mobile?44:112)*3);for(let i=0;i<dustPos.length;i+=3){
@@ -288,8 +303,8 @@ export function buildEnvironment(scene,map,settings={}) {
     const shaft=new THREE.Mesh(beamGeo,beams);shaft.position.set(f.x,f.y-1.1,f.z);
     shaft.scale.set(.83,2.22,.83);root.add(shaft);return shaft;
   });
-  let lastTime=0,lastSort=-2,nearby=[],disposed=false,lastPower;
-  function update({time=0,doors=[],power=false,player={x:map.spawn[0],z:map.spawn[1]},players=[],quality=settings.quality}={}){
+  let lastTime=0,lastSort=-2,nearby=[],disposed=false,lastMode;
+  function update({time=0,monitor=false,infrared=false,doors=[],power=false,player={x:map.spawn[0],z:map.spawn[1]},players=[],quality=settings.quality}={}){
     if(disposed)return;
     const dt=Math.max(0,Math.min(.12,time-lastTime));lastTime=time;
     const q=qualityIndex(quality),px=player.x??map.spawn[0],pz=player.z??map.spawn[1];
@@ -300,23 +315,30 @@ export function buildEnvironment(scene,map,settings={}) {
       const target=doors[part.index]?-Math.PI*.49:0;
       part.angle=THREE.MathUtils.damp(part.angle,target,9,dt);part.hinge.rotation.y=part.angle;
     }
-    if(time-lastSort>.32||time<lastSort||!nearby.length){
+    if(monitor||time-lastSort>.32||time<lastSort||!nearby.length){
       lastSort=time;nearby=fixtures.map(f=>({f,d:(px-f.x)**2+(pz-f.z)**2})).sort((a,b)=>a.d-b.d).slice(0,pool.length);
     }
     const count=Math.min(pool.length,[2,3,4,5][Math.max(0,Math.min(3,q))]||3);
     for(let i=0;i<pool.length;i++){
       const f=nearby[i]?.f,l=pool[i];
-      if(!f||i>=count){l.intensity=0;continue;}
-      l.position.set(f.x,f.y,f.z);l.color.setHex(f.tone);
+      if(!monitor||!f||i>=count){l.intensity=0;continue;}
+      l.position.set(f.x,f.y,f.z);l.color.setHex(f.service?0xe9cd97:0xffcf94);
       const flicker=!power&&!f.service&&Math.sin(time*3.17+f.x)*Math.sin(time*11.7+f.z)>.88?.58:1;
       l.intensity=(f.service?5.1:power?17:f.emergency?11:7.8)*flicker;l.distance=map.outdoors?12:9;
     }
-    if(lastPower!==power){
-      mat.glow.color.setHex(power?0xe3eddf:0xaabbaa);hemi.intensity=map.outdoors?.82:(power?.94:.73);lastPower=power;
+    const mode=infrared?'ir':monitor?'camera':'dark';
+    if(lastMode!==mode){
+      lastMode=mode;deskLamp.intensity=monitor?.95:0;
+      hemi.intensity=infrared?.76:monitor?.12:.001;
+      moonlight.intensity=infrared?.23:monitor?.064:0;
+      mat.glow.color.setHex(monitor?0x9baca6:0x030504);
+      mat.redlight.color.setHex(monitor?0xbb5435:0x1c0502);
+      mat.amber.color.setHex(monitor?0xe7ab66:0x080503);
+      mat.moon.color.setHex(monitor?0x748785:0x010204);
     }
     const py=floorY(map,px,pz);
-    dust.position.set(px+Math.sin(time*.13)*.34,py+Math.sin(time*.15)*.14,pz+Math.cos(time*.11)*.26);dust.visible=q>0;
-    for(const s of shafts)s.visible=q>0&&((px-s.position.x)**2+(pz-s.position.z)**2)<190;
+    dust.position.set(px+Math.sin(time*.13)*.34,py+Math.sin(time*.15)*.14,pz+Math.cos(time*.11)*.26);dust.visible=monitor&&q>0;
+    for(const s of shafts)s.visible=monitor&&q>0&&((px-s.position.x)**2+(pz-s.position.z)**2)<190;
     for(const s of usedSigns)s.visible=((px-s.position.x)**2+(pz-s.position.z)**2)<(q===0?230:580);
   }
   update();

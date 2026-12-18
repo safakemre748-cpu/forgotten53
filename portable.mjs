@@ -62,7 +62,7 @@ const html=(await source('public/index.html'))
   .replace(/<script type="importmap">.*?<\/script>/,()=>'<script type="importmap">'+JSON.stringify({imports})+'</script>')
   .replace('<script type="module" src="/app.js"></script>',()=>bootstrap)
   .replace('</head>',()=>'\n<!--\n'+license+'\n-->\n</head>');
-const output=process.argv[2]||path.join(root,'The-Forgotten-Tek-Oyunculu.html');
+const output=process.argv[2]||path.join(root,'The-Forgotten-1.2.html');
 await writeFile(output,html,'utf8');
 console.log('Tek oyunculu HTML oluşturuldu. '+output);
 

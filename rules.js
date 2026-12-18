@@ -56,7 +56,12 @@ export function candidates(map,s,p){
     const offset=map.cell/2-.85;
     add('locker',locker.id,{x:locker.x+locker.dx*offset,z:locker.z+locker.dz*offset},'Dolaba saklan');
   }
-  for(const [id,point] of Object.entries(map.stations))add('station',id,atPair(point),STATIONS[id]);
+  for(const [id,point] of Object.entries(map.stations)){
+    if(id==='camera'){
+      const {wx,wz,dx,dz}=mapDetails(map).stationMounts.camera;
+      add('station',id,{x:wx-dx*.98,z:wz-dz*.98},'Ofis · Kameraları izle');
+    }else add('station',id,atPair(point),STATIONS[id]);
+  }
   map.doors.forEach((door,i)=>add('door',i,door,door.label+' • '+(s.doors[i]?'kapat':'aç')));
   return choices;
 }

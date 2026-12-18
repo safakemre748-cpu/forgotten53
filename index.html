@@ -15,7 +15,17 @@
 </main>
 <section id="world" hidden><canvas id="game" tabindex="0" aria-label="Birinci şahıs oyun alanı"></canvas>
 <div class="vignette"></div><div id="hud"><div id="mission"></div><div id="teambar"></div><div id="cross">·</div><div id="prompt"></div><div id="meters"></div><div id="slots"></div><div id="observer"></div><div id="chatlog" aria-live="polite"></div>
-<div id="compass"></div><div id="touch"><div id="stick"><b></b></div><div id="touchActions"></div></div></div></section>
+<div id="compass"></div><div id="touch"><div id="stick"><b></b></div><div id="touchActions"></div></div></div>
+<div id="handheld" hidden><span>● REC　 IR <b>01</b></span><i></i><span id="tapeTime"></span></div>
+<section id="monitor" aria-label="Güvenlik kameraları" hidden>
+ <div class="readout"><span><i></i><b id="channel"></b></span><time id="camTime"></time></div>
+ <div id="matrix"></div>
+ <div class="camControls">
+  <button data-cam="prev" aria-label="Önceki kamera">←</button><button id="channels" data-cam="grid"></button><button data-cam="next" aria-label="Sonraki kamera">→</button>
+  <button data-cam="ir" aria-pressed="false">Gece görüşü <kbd>F</kbd></button>
+  <button data-cam="exit">Çık <kbd>Q</kbd></button>
+ </div>
+</section></section>
 <section id="loading" hidden><div class="loadbox"><div class="kicker">SAHA BAĞLANTISI</div><h2 id="loadTitle"></h2><p id="loadInfo"></p><progress id="loadBar" max="4" value="0"></progress><p class="muted" id="loadTip"></p></div></section>
 <dialog id="modal"><div id="modalinner"></div><div id="modalNotice" role="status"></div></dialog><div id="toast" role="status" aria-live="polite"></div>
 <script type="module" src="/app.js"></script></body></html>

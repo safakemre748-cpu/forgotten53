@@ -16,6 +16,10 @@ export class Match{
     this.code=String(randomInt(1000,10000)); this.inputs=new Map(); this.think=0;this.route=[];this.roam=0;
     this.interest=null;this.noise=null;this.startle=24+Math.random()*18;this.sequence=0;
     const sites=shuffle(this.map.sites),loot=['document','key','fuse','battery','tablet','battery','nightcam','sensor','radio','battery','battery'];
+    // Keep a working handheld camera in the office on every shift.
+    const [cx,cz]=this.map.stations.camera,night=loot.indexOf('nightcam');
+    const nearest=sites.reduce((best,q,i)=>Math.hypot(q.x-cx,q.z-cz)<Math.hypot(sites[best].x-cx,sites[best].z-cz)?i:best,0);
+    [sites[night],sites[nearest]]=[sites[nearest],sites[night]];
     this.s={match:randomUUID(),seed,time:0,map:room.map,level:room.level,phase:'playing',paused:false,
       players:[...room.members.values()].map((m,i)=>({id:m.id,name:m.name,variant:m.variant,skin:m.skin||0,lamp:m.lamp||0,
         x:this.map.spawn[0]+(i%2)*.48,z:this.map.spawn[1]-Math.floor(i/2)*.48,yaw:0,pitch:0,
@@ -79,7 +83,13 @@ export class Match{
       }
       return;
     }
-    if(d.a==='slot'){if(Number.isInteger(d.n))p.slot=clamp(d.n,0,3);return;}
+    if(d.a==='slot'){
+      if(!Number.isInteger(d.n))return;
+      p.slot=clamp(d.n,0,3);
+      if(bag[p.slot]==='nightcam')this.emit('night',{slot:p.slot},p.id);
+      if(bag[p.slot]==='tablet')this.emit('camera',{},p.id);
+      return;
+    }
     if(d.a==='light'){p.lit=p.charge>0&&!p.lit;return;}
     if(d.a==='jump'){if(p.jump===0&&!p.crouch)p.vy=3.65;return;}
     const submitting=d.a==='interact'&&d.id==='keypad'&&d.kind==='station'&&typeof d.code==='string';
@@ -96,7 +106,7 @@ export class Match{
       if(type==='light'){p.lit=p.charge>0&&!p.lit;return;}
       if(type==='battery'){p.cooldown=0;return this.action(p,{a:'reload'});}
       if(type==='document'){s.flags.clue=true;this.emit('document',{code:this.code,manual:true},p.id);return;}
-      if(type==='tablet'){if(!s.flags.power)return this.note(p,'Güvenlik hattı için elektrik gerekiyor.');this.emit('camera',{},p.id);return;}
+      if(type==='tablet'){this.emit('camera',{},p.id);return;}
       if(type==='nightcam'){this.emit('night',{},p.id);return;}
       if(type==='sensor'){this.note(p,'Sensör yankısı • '+Math.round(distance(p,s.creature))+' metre');return;}
       if(type==='radio'){this.noise={x:p.x,z:p.z,until:s.time+8};this.emit('radio',{x:p.x,z:p.z});this.note(p,'Telsiz çevreye parazit yaydı.');return;}
@@ -155,7 +165,6 @@ export class Match{
       if(!flags.clue||String(d.code)!==this.code)return this.note(p,'Kod kabul edilmedi. Nöbet defterini kontrol et.');
       flags.unlocked=true;this.emit('notice',{text:'Tahliye kilidi serbest. Çıkışa ilerleyin.'});
     }else if(choice.id==='camera'){
-      if(!flags.power)return this.note(p,'Güvenlik kameraları elektriksiz.');
       this.emit('camera',{},p.id);
     }else if(choice.id==='exit'){
       if(!flags.unlocked)return this.note(p,'Manyetik kilit kapalı. Görev defterini kontrol et.');

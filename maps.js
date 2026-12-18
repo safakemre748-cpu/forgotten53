@@ -1,5 +1,5 @@
 // Authored floor plans. One source of geometry is used by rendering, navigation and game rules.
-import {furnish,station} from './assets/environment/fixtures.js';
+import {furnish,station,officeDesk} from './assets/environment/fixtures.js';
 export const MAPS = [
   { id:'hospital', name:'Karadere Psikiyatri Hastanesi', short:'Hastane', description:'Nöbetçi masası boş. Bodrumdaki jeneratör durduğundan beri kapalı servisin telefonları çalıyor.' },
   { id:'village', name:'Sarnıç Köyü', short:'Köy', description:'Çan kulesinin altında bir köy meydanı, taş evler ve sisin yuttuğu eski bir su yolu.' },
@@ -33,6 +33,14 @@ function createPlan(id, width, depth, cell, surface, outdoors = false) {
   }
   function loot(c,r,label) { sites.push({x:c*cell,z:r*cell,label}); }
   function finish(spawn,creature,stations,ramp=null) {
+    const [cx,cz]=stations.camera;
+    const office=rooms.find(r=>cx>=r.x1&&cx<=r.x2&&cz>=r.z1&&cz<=r.z2);
+    office.label='Ofis';office.office=true;
+    for(const door of doors){
+      const x=Math.round(door.x/cell),z=Math.round(door.z/cell);
+      const gap=Math.max(office.x1-x,0,x-office.x2)+Math.max(office.z1-z,0,z-office.z2);
+      if(!door.secret&&gap===1)door.label='Ofis';
+    }
     return {...MAPS.find(m=>m.id===id),grid:grid.map(row=>row.join('')),cell,surface,outdoors,
       rooms,doors,sites,spawn:point(...spawn),creature:point(...creature),ramp,
       stations:Object.fromEntries(Object.entries(stations).map(([k,v])=>[k,point(...v)]))};
@@ -255,8 +263,8 @@ export function mapDetails(map) {
       if(decorated||(indoor?k%3===0:(c*19+r*71+s)%4!==0))continue;
       const variant=indoor?Math.floor(k/3):c*57+r+s;
       kinds[s]={type:'furniture',variant};decorated=true;
-      const ck=room.kind+'|'+variant;
-      if(!extents.has(ck))extents.set(ck,measure(rec=>furnish(rec,room.kind,variant)));
+      const kind=room.office?'office':room.kind,ck=kind+'|'+variant;
+      if(!extents.has(ck))extents.set(ck,measure(rec=>furnish(rec,kind,variant)));
       attach(c,r,x+dx*half,z+dz*half,dx,dz,extents.get(ck));
     }
     features.set(r*w+c,kinds);
@@ -278,7 +286,11 @@ export function mapDetails(map) {
       add(c,r,d.axis==='x'?[d.x+lo,d.x+hi,d.z-.13,d.z+.13]:[d.x-.13,d.x+.13,d.z+lo,d.z+hi]);
     }
   }
-  const result={features,obstacles,stationMounts,lockers};layoutCache.set(map,result);return result;
+  const room=map.rooms.find(r=>r.office);
+  const c=Math.floor((room.x1+room.x2-1)/2),r=Math.floor((room.z1+room.z2-1)/2);
+  const desk={x:(c+.5)*cell,z:(r+.5)*cell},bounds=measure(officeDesk);
+  for(const col of [c,c+1])for(const row of [r,r+1])attach(col,row,desk.x,desk.z,0,-1,bounds);
+  const result={features,obstacles,stationMounts,lockers,desk};layoutCache.set(map,result);return result;
 }
 export function detailBlocked(map,x,z,radius=.29) {
   const {obstacles}=mapDetails(map),w=map.grid[0].length,cell=map.cell;

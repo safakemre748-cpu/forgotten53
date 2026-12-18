@@ -39,7 +39,7 @@ export function makeMirror(scene,map,subject){
  };
  return {
   update(view){
-   const me=view.me,near=Math.hypot(me.x-p.x,me.z-p.z)<9;
+   const me=view.me,near=view.feed<0&&Math.hypot(me.x-p.x,me.z-p.z)<9;
    mirror.visible=near;wearing=me.status==='alive'&&me.hidden==null;if(!near)return;
    coat.position.set(me.x,floorY(map,me.x,me.z)+me.jump,me.z);coat.rotation.y=me.yaw;
    updateActor(coat,{time:view.time,speed:me.speed/4.5,crouch:me.crouch,item:me.bag[me.slot]});

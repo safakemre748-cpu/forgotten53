@@ -116,9 +116,6 @@ output {min-width:32px;text-align:right;color:var(--gold)}
 kbd {display:inline-block;min-width:23px;padding:1px 5px;text-align:center;border:1px solid #8c9481;border-radius:3px;background:#263128;color:#ecebdf;font-size:.79rem}
 #world,#hud,#game,.vignette,#loading {position:absolute;inset:0;width:100%;height:100%}
 #game {display:block;touch-action:none;outline:0;background:#101814}
-#game.nv {filter:brightness(1.45) saturate(.38) sepia(.65) hue-rotate(65deg) contrast(1.15)}
-#game.cctv {filter:grayscale(.9) contrast(1.16) brightness(1.1)}
-#game.cctv + .vignette {background:repeating-linear-gradient(0deg,#0003 0 1px,transparent 1px 4px)}
 #world.hiding .vignette {
   background:linear-gradient(to bottom,#060907 0 17%,transparent 26% 70%,#060907 83%),
     repeating-linear-gradient(to bottom,#0c1210 0 4px,#202b27 4px 6px,#030504a8 6px 10px,transparent 12px 34px),
@@ -233,4 +230,72 @@ progress::-moz-progress-bar {background:var(--gold)}
 }
 @media(prefers-reduced-motion:reduce) {
   *,*::before,*::after {animation:none!important;transition:none!important}
+}
+
+/* Optical viewfinder and the office recorder */
+#world {overflow:hidden;background:#010203}
+#world.watching #hud,#world.hit #hud,#world.hit #handheld {display:none}
+#game.cctv,#matrix canvas {filter:saturate(.52) sepia(.19) contrast(1.07)}
+#game.nv,.infrared #matrix canvas {filter:grayscale(1) brightness(1.19) sepia(1) hue-rotate(63deg) saturate(1.4) contrast(1.16)}
+#game.cctv + .vignette,#game.nv + .vignette,#matrix button::after {
+  background:repeating-linear-gradient(0deg,#05090336 0 1px,transparent 1px 4px),
+    radial-gradient(ellipse at 50% 48%,transparent 35%,#0009 100%)}
+#monitor,#handheld {position:absolute;inset:0;color:#e7e4d3;user-select:none;
+  font:clamp(12px,1.55vw,19px)/1.25 'Consolas','Courier New',monospace;
+  letter-spacing:.025em;text-shadow:0 2px 5px #000,0 1px 2px #000}
+#monitor {display:grid;grid-template-rows:auto minmax(0,1fr) auto;
+  padding:clamp(12px,3vh,32px) 2.7vw;gap:1.6vh;isolation:isolate;
+  background:linear-gradient(#02060591,transparent 18%,transparent 78%,#010403ac)}
+#monitor.overview {background:radial-gradient(ellipse,#101714,#040605 82%)}
+#monitor::before,#handheld::before {content:"";position:absolute;inset:1.25vh 1vw;border:1px solid #dedfcb50;pointer-events:none}
+.readout,.readout>span,.camControls,#handheld {display:flex;align-items:center}
+.readout,#handheld {justify-content:space-between}
+.readout {letter-spacing:.06em;gap:8px}
+.readout b {font-weight:500;white-space:pre-wrap}
+.readout time {font-size:1.06em;letter-spacing:.09em}
+.readout i {height:.5em;width:.5em;margin:0 .7em 0 .1em;background:#de6543;border-radius:50%;box-shadow:0 0 10px #db432baa}
+#matrix {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);
+  gap:clamp(4px,.7vw,11px);min-height:0;align-self:stretch}
+#matrix button {position:relative;overflow:hidden;border:1px solid #6267566b;padding:0;background:#020403;min-height:0}
+#matrix canvas {width:100%;height:100%;display:block;object-fit:cover}
+#matrix button::after {content:"";position:absolute;inset:0;box-shadow:inset 0 -30px 25px -15px #000}
+#matrix button span {position:absolute;bottom:5%;left:4%;right:2%;z-index:1;color:#e5e6d8;font:clamp(11px,1.09vw,16px) Consolas,monospace;
+ text-align:left;text-shadow:0 1px 3px #000;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#matrix .tuning::before {content:"BAĞLANIYOR";position:absolute;top:44%;left:0;width:100%;font:10px Consolas,monospace;letter-spacing:.13em;color:#adbaa2}
+#matrix .selected,#matrix button:hover,#matrix button:focus-visible {border-color:#e0c082;outline:1px solid #e0c082}
+#matrix .motion::before,#monitor.activity:not(.overview) .readout>span::after {content:"HAREKET";display:inline-block;background:#722f20d9;color:#fff2d2;font:11px/1.2 Consolas,monospace;letter-spacing:.08em;padding:3px 6px;margin-left:10px}
+#matrix .motion::before {position:absolute;top:6%;right:4%;z-index:1;font-size:clamp(8px,1vw,12px)}
+@media(max-width:500px){#monitor.activity:not(.overview) .readout>span::after {content:"";padding:0;margin:0}}
+.camControls {grid-row:3;gap:.7vw}
+.camControls button {background:#060a09a6;font:inherit;font-size:.85em;color:inherit;
+  text-shadow:inherit;border:1px solid #c5cab048;min-height:38px;padding:6px clamp(10px,1.35vw,20px)}
+.camControls button[data-cam=ir] {margin-left:auto}
+.camControls button[aria-pressed=true] {color:#b0dfa6;border-color:#a3d58b;background:#132e17}
+.camControls kbd {margin-left:.4em;color:#e1dcc8;background:transparent;border:0}
+.camControls button:hover,.camControls button:focus-visible {border-color:#e6ce8f;background:#42351fba}
+#handheld {pointer-events:none;color:#c5f4bd;align-items:flex-start;inset:14% 5%;padding:4vh 3vw;font-size:clamp(11px,1.3vw,18px)}
+#handheld i {position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);height:14vh;width:19vh;
+  border:1px solid #d3ffc2ab;mask:linear-gradient(90deg,#000 10%,transparent 10% 90%,#000 90%)}
+#world.hit::after {content:"";position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(ellipse,transparent 26%,#030200d9 84%),rgba(0,0,0,var(--cut,0))}
+#world.hit #monitor {opacity:.48}
+#world.hit #game.cctv + .vignette {background:repeating-linear-gradient(0deg,#0002 0 2px,transparent 2px 5px),linear-gradient(0deg,transparent 43%,#b2baa822 44%,transparent 47%);background-size:100% 100%,100% 170%;animation:tear .33s linear 2}
+@keyframes tear {from{background-position:0 0}to{background-position:0 100%}}
+@media(prefers-reduced-motion:reduce){#world.hit #game.cctv + .vignette {animation:none}}
+#world.hit .camControls {visibility:hidden}
+@media(max-aspect-ratio:1/1){
+ #matrix {grid-template-columns:repeat(3,minmax(0,1fr))}
+ #matrix canvas {object-fit:contain}
+}
+@media(max-width:690px),(max-height:450px){
+ .camControls kbd {display:none}
+ .camControls button {padding:3px 6px;min-height:33px;font-size:11px}
+ #monitor {padding:2.6vh 3vw}
+ #matrix {gap:4px}
+ #matrix button span {font-size:10px}
+}
+@media(max-width:520px) and (orientation:portrait){
+ #matrix {grid-template-columns:repeat(2,minmax(0,1fr))}
+ #matrix canvas {object-fit:cover}
+ #monitor {gap:8px}
 }

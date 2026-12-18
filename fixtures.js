@@ -132,7 +132,41 @@ function radiator(a){
   for(let i=0;i<12;i++){a.e('enamel',-.55+i*.098,.45,.17,.058,.34,.105);}
   for(const y of [.21,.69])a.b('iron',0,y,.14,1.42,.055,.072);
 }
+// The desk and chair share the narrow space between four navigation lanes.
+export function officeDesk(a){
+  a.b('cloth',0,.014,0,3.35,.016,2.75);
+  for(const s of [-1,1]){
+    a.b('wood',0,.024,s*1.26,3.14,.004,.05);
+    a.b('wood',s*1.54,.024,0,.05,.004,2.52);
+    a.b('wood',s*.67,.4,-.32,.096,.8,.66);
+    for(let i=0;i<3;i++)a.b('wood',s*.5,.17+.235*i,-.32,.29,.22,.61);
+  }
+  a.b('wood',0,.8,-.29,1.66,.09,.83);
+  a.b('trim',0,.72,-.31,1.38,.082,.6);
+  // A rolling chair pulled away from the desk.
+  a.c('steel',0,.23,.54,.037,.062,.43);
+  for(let i=0;i<5;i++){
+    const x=Math.sin(i*1.257)*.29,z=.54+Math.cos(i*1.257)*.29;
+    a.rod('iron',0,.15,.54,x,.09,z,.021);a.e('dark',x,.062,z,.045,.045,.03);
+  }
+  a.b('cloth',0,.48,.54,.53,.108,.5,0,-.12);
+  a.b('iron',-.03,.68,.77,.065,.46,.065);
+  a.b('cloth',-.03,.96,.76,.54,.51,.118,-.13,-.12);
+  for(let i=0;i<7;i++){
+    a.b('paper',-.2+i*.046,.85+i*.003,-.13,.208,.003,.26,0,i*.31);
+    a.b(i%2?'red':'paint',.51,.87+i*.047,-.4,.25,.042,.32,0,i*.075);
+    a.b('paper',.6+Math.sin(i*8)*.82,.028+i*.001,.48+Math.cos(i*4)*.67,.2,.002,.27,0,i*.42);
+  }
+  a.c('steel',-.56,.86,-.36,.136,.14,.028);
+  a.rod('steel',-.56,.86,-.36,-.63,1.22,-.36,.016);
+  a.rod('iron',-.63,1.22,-.36,-.38,1.36,-.32,.019);
+  a.c('paint',-.37,1.32,-.32,.054,.167,.16,0,0,.29);
+  a.e('amber',-.347,1.237,-.32,.07,.056,.07);
+  a.c('enamel',.28,.929,-.095,.064,.062,.164);
+  a.c('dark',.28,1.013,-.095,.055,.055,.004);
+}
 const catalog={
+  office:[bookcase,desk,a=>locker(a,true),bookcase],
   ward:[bed,curtains,bed,locker,bed,radiator],surgery:[a=>bed(a,true),sink,desk,curtains,locker],
   morgue:[a=>bed(a,true),a=>locker(a,true),sink,a=>locker(a,true)],
   hydro:[sink,pipes,curtains,radiator],records:[a=>locker(a,true),bookcase,desk,bookcase],
@@ -191,9 +225,25 @@ export function station(a,kind) {
     }
     a.b('redlight',.12,1.69,.25,.03,.024,.01);a.sign('ERİŞİM','YETKİLİ PERSONEL',0,1.98,.065,1.02,.28);
   }else if(kind==='camera'){
-    desk(a);a.b('charcoal',0,1.17,.28,.84,.55,.29);
-    a.sign('KAMERA 01','GÜVENLİK • CANLI',0,1.20,.441,.73,.42,'screen');
-    a.b('charcoal',0,.89,.63,.54,.055,.19,-.1);
+    a.b('wood',0,.8,.44,1.9,.09,.84);
+    a.b('iron',0,.59,.12,1.8,.32,.07);
+    for(const side of [-1,1]){
+      const x=side*.45;
+      a.b('iron',side*.84,.4,.42,.075,.8,.69);
+      a.b('charcoal',x,.89,.3,.46,.09,.28);
+      a.b('enamel',x,1.22,.3,.81,.58,.43);
+      a.b('charcoal',x,1.23,.52,.74,.49,.04);
+      a.sign(side<0?'KAM 01':'KAM 02',side<0?'GÜVENLİK • CANLI':'GECE GÖRÜŞÜ',x,1.24,.545,.68,.39,'screen');
+      a.b('glow',x+.32,.962,.528,.026,.012,.02);
+      a.b('charcoal',x,.867,.712,.49,.042,.202);
+      for(let row=0;row<4;row++)for(let k=0;k<11;k++)
+        a.b('steel',x+(k-5)*.041,.897,.651+row*.04,.035,.015,.032);
+      a.b('iron',x+.317,.871,.71,.072,.046,.115);
+    }
+    a.b('charcoal',-.61,.35,.42,.29,.69,.64);
+    for(let i=0;i<4;i++)a.b('steel',-.61,.58-i*.05,.75,.23,.023,.02);
+    a.b('redlight',-.54,.31,.75,.025,.014,.021);
+    a.sign('OFİS','GÜVENLİK MERKEZİ',-.1,1.92,.06,1.18,.4);
     a.b('iron',.66,2.23,.19,.10,.20,.25);
     a.b('enamel',.66,2.15,.43,.25,.21,.43,.17);
     a.c('dark',.66,2.12,.65,.075,.075,.060,PI/2+.17);a.b('redlight',.75,2.13,.648,.019,.019,.01);
