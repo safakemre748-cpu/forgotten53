@@ -26,6 +26,19 @@ for(const {id} of MAPS)test(id+' • office, security feeds and handheld control
   assert.equal(s.flags.power,false);
   game.action(p,{a:'interact',kind:'station',id:'camera'});
   assert.equal(events.at(-1)?.event.kind,'camera');assert.equal(events.at(-1)?.target,'a');
+  for(const side of [-1,1]){
+    p.x=wx-dx*1.6+dz*.8*side;p.z=wz-dz*1.6-dx*.8*side;
+    assert.ok(!solid(map,s.doors,p.x,p.z));
+    p.cooldown=s.time+.25;
+    const before=events.length;
+    game.action(p,{a:'interact',kind:'station',id:'camera'});
+    assert.equal(events.length,before+1);
+    assert.equal(events.at(-1).event.kind,'camera');
+    assert.equal(s.flags.power,false);assert.equal(s.flags.generator,false);
+  }
+  const before=events.length;p.x=map.spawn[0];p.z=map.spawn[1];
+  game.action(p,{a:'interact',kind:'station',id:'camera'});
+  assert.equal(events.length,before);
   p.bag[1]='nightcam';p.bag[2]='tablet';
   game.action(p,{a:'slot',n:1});assert.equal(events.at(-1).event.kind,'night');
   game.action(p,{a:'slot',n:2});assert.equal(events.at(-1).event.kind,'camera');

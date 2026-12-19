@@ -27,6 +27,7 @@ export class Voice {
   async config() {
     const supplied = configuredServers(globalThis.ICE_SERVERS);
     if (supplied) return supplied;
+    if(globalThis.forgottenParty)return configuredServers(globalThis.peerjs?.util?.defaultConfig)||[{urls:'stun:stun.l.google.com:19302'}];
     const abort = new AbortController();
     const timeout = setTimeout(() => abort.abort(),2200);
     try {

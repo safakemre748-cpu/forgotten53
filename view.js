@@ -44,7 +44,11 @@ export class GameView{
     if(this.lamp){this.lamp.castShadow=settings.shadow!=='off';const n=settings.shadow==='high'?1024:512;if(this.lamp.shadow.mapSize.x!==n){this.lamp.shadow.mapSize.set(n,n);this.lamp.shadow.map?.dispose();this.lamp.shadow.map=null;}}
     this.resize();
   }
-  resize(){const w=innerWidth,h=innerHeight;this.renderer.setSize(w,h,false);this.camera.aspect=w/h;this.camera.updateProjectionMatrix();}
+  resize(){
+    const w=this.canvas.clientWidth||innerWidth,h=this.canvas.clientHeight||innerHeight;
+    this.width=w;this.height=h;
+    this.renderer.setSize(w,h,false);this.camera.aspect=w/h;this.camera.updateProjectionMatrix();
+  }
   makeShaft(){
     const geo=new T.ConeGeometry(1.5,5.8,30,1,true);geo.translate(0,-2.9,0);geo.rotateX(Math.PI/2);
     const mat=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,
@@ -97,6 +101,7 @@ export class GameView{
     if(this.me.hidden!=null)return options;
     return options.map(c=>{
       const dot=(-(c.x-this.me.x)*Math.sin(yaw)-(c.z-this.me.z)*Math.cos(yaw))/Math.max(.01,c.d);
+      if(c.kind==='station'&&c.id==='camera')return {...c,score:c.d-4,front:true};
       return {...c,score:c.d+(1-dot)*1.2-(c.kind==='rescue'?5:0),front:dot>.06||c.d<1.15||c.kind==='rescue'};
     }).filter(c=>c.front).sort((a,b)=>a.score-b.score);
   }
@@ -141,8 +146,10 @@ export class GameView{
     const handheld=!watching&&this.night&&me.bag[me.slot]==='nightcam';
     const night=watching?this.desk.ir:handheld;
     this.desk.tick(s.time,handheld);
-    const fov=watching?this.desk.place(this.camera,index):handheld?56:Number(settings.fov);
-    const aspect=grid?16/9:innerWidth/innerHeight;
+    const aspect=grid?16/9:this.width/this.height;
+    const baseFov=watching?this.desk.place(this.camera,index):handheld?56:Number(settings.fov);
+    // Preserve enough horizontal vision to navigate narrow corridors in portrait.
+    const fov=aspect>=1?baseFov:Math.min(108,baseFov+(1-aspect)*44);
     if(this.camera.fov!==fov||this.camera.aspect!==aspect){
       this.camera.fov=fov;this.camera.aspect=aspect;this.camera.updateProjectionMatrix();
     }

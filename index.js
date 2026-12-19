@@ -11,6 +11,7 @@ import { MAPS } from '../public/maps.js';
 import { DIFFICULTIES,clamp } from '../public/rules.js';
 
 const require=createRequire(import.meta.url);
+const {version}=require('../package.json');
 let ws;try{ws=require('ws');}catch{ws=require('../vendor/ws');}
 const {WebSocketServer,WebSocket}=ws;
 const root=fileURLToPath(new URL('../public/',import.meta.url)),rooms=new Map(),key=randomBytes(32);
@@ -23,7 +24,7 @@ const server=http.createServer(async(req,res)=>{
   try{
     const pathname=decodeURIComponent(new URL(req.url,'http://local').pathname);
     if(pathname==='/api/local-invite'){
-      const local=['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress);
+      const local=['localhost','127.0.0.1','[::1]'].includes(new URL(req.url,'http://'+req.headers.host).hostname)&&['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress);
       const addresses=[];
       if(local){
         for(const [name,entries] of Object.entries(networkInterfaces())){
@@ -37,7 +38,7 @@ const server=http.createServer(async(req,res)=>{
       res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'}).end(JSON.stringify(addresses));return;
     }
     if(pathname==='/health'||pathname==='/api/ice'){
-      res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'}).end(JSON.stringify(pathname==='/health'?{ok:true,game:'the-forgotten'}:{iceServers:ice()}));return;
+      res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'}).end(JSON.stringify(pathname==='/health'?{ok:true,game:'the-forgotten',version}:{iceServers:ice()}));return;
     }
     const file=path.resolve(root,'.'+(pathname==='/'?'/index.html':pathname));
     if(!file.startsWith(path.resolve(root)+path.sep)){res.writeHead(403).end();return;}
@@ -58,9 +59,13 @@ function info(r){return {t:'room',code:r.code,name:r.name,map:r.map,level:r.leve
   members:[...r.members.values()].map(m=>({id:m.id,name:m.name,variant:m.variant,skin:m.skin,lamp:m.lamp,ready:m.ready,connected:!!m.peer}))};}
 function update(r){broadcast(r,info(r));}
 function err(peer,text){send(peer,{t:'error',text});}
-function newCode(){const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let code;do{code=Array.from({length:6},()=>alphabet[randomInt(alphabet.length)]).join('');}while(rooms.has(code));return code;}
+function newCode(){let code;do{code=String(randomInt(1000000)).padStart(6,'0');}while(rooms.has(code));return code;}
 function profile(d){return {name:clean(d.name,20)||'Araştırmacı',variant:clamp(Math.trunc(Number(d.variant)||0),0,3),skin:Number(d.skin)===1?1:0,lamp:Number(d.lamp)===1?1:0};}
-function start(r){r.game=new Match(r,(event,id)=>broadcast(r,event,id));update(r);broadcast(r,{t:'state',s:r.game.snapshot()});}
+function start(r){
+  r.game=new Match(r,(event,id)=>broadcast(r,event,id));
+  if(!r.solo){r.game.s.paused=true;r.loaded=new Set();r.loadDeadline=Date.now()+45000;}
+  update(r);broadcast(r,{t:'state',s:r.game.snapshot()});
+}
 function bind(r,m,peer){
   m.peer=peer;m.disconnected=0;m.inputAt=Date.now();peer.room=r;peer.member=m;
   const p=r.game?.s.players.find(p=>p.id===m.id);if(p)p.connected=true;
@@ -127,9 +132,11 @@ hub.on('connection',peer=>{
       if(d.t==='ready'){m.ready=!!d.ready;update(r);}
       if(d.t==='start'){
         if(m.id!==r.host)return err(peer,'Oyunu oda sahibi başlatabilir.');
-        if([...r.members.values()].some(q=>!q.peer||!q.ready))return err(peer,'Başlamak için herkes hazır olmalı.');start(r);
+        if([...r.members.values()].some(q=>!q.peer))return err(peer,'Bir oyuncu yeniden bağlanıyor.');
+        start(r);
       }return;
     }
+    if(d.t==='loaded'&&!r.solo&&d.match===r.game.s.match){r.loaded.add(m.id);return;}
     const p=r.game.s.players.find(v=>v.id===m.id);
     if(d.t==='input'){r.game.input(p,d);m.inputAt=now;}
     if(d.t==='act')r.game.action(p,d);
@@ -150,6 +157,8 @@ setInterval(()=>{
       if(!m.peer&&Date.now()-m.disconnected>120000){remove(room,m);continue;}
       if(room.game&&Date.now()-m.inputAt>600){const p=room.game.s.players.find(p=>p.id===m.id);if(p)room.game.input(p,{yaw:p.yaw,pitch:p.pitch});}
     }
+    if(room.game&&!room.solo&&room.game.s.paused&&
+      (Date.now()>=room.loadDeadline||[...room.members.values()].every(m=>!m.peer||room.loaded.has(m.id))))room.game.s.paused=false;
     if(room.game){room.game.tick(dt);if(ticks%3===0)broadcast(room,{t:'state',s:room.game.snapshot()});}
   }
 },1000/30).unref();

@@ -158,12 +158,6 @@ progress::-moz-progress-bar {background:var(--gold)}
 .slot.active {border:1px solid #c0aa79;box-shadow:inset 0 -2px #c2aa76;color:#f2e9d5}
 #chatlog {bottom:16vh;left:3vw;max-width:min(70vw,430px);color:#d8e3d8;overflow-wrap:anywhere}
 #chatlog>div {background:#111913bc;margin:2px 0;padding:4px 7px;border-left:2px solid #807956}
-#touch {position:absolute;inset:0;pointer-events:none}
-#stick {pointer-events:auto;bottom:9vh;left:max(4vw,16px);width:104px;height:104px;border:1px solid #cad1b563;border-radius:50%;background:#18221b61;touch-action:none}
-#stick b {position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:43%;height:43%;border:1px solid #d4dac19e;border-radius:50%;background:#bfc7ac41}
-#touchActions {right:max(3vw,12px);bottom:9vh;display:grid;grid-template-columns:repeat(4,1fr);width:min(45vw,260px);gap:3px}
-#touchActions button {pointer-events:auto;touch-action:none;min-height:37px;border:1px solid #b8c1aa73;border-radius:4px;background:#152018a8;color:#eef0df;font-size:.73rem;padding:2px}
-#touchActions button:active {background:#bda777;color:#131a12}
 #loading {display:grid;align-items:end;background:#121b17 center/cover no-repeat}
 .loadbox {padding:9vh var(--pad);max-width:720px;text-shadow:0 2px 6px #000}
 .loadbox h2 {margin:8px 0;font-size:clamp(2.2rem,5.5vw,5.3rem)}
@@ -201,17 +195,7 @@ progress::-moz-progress-bar {background:var(--gold)}
   #slots {bottom:1vh;width:94%;justify-content:center}
   .slot {min-width:0;max-width:25%;flex:1;font-size:.69rem}
   #meters {left:4vw;bottom:calc(9vh + 113px)}
-  #touchActions {width:min(50vw,230px)}
-  #stick {width:84px;height:84px}
   #prompt {top:57%;font-size:.76rem}
-}
-@media(pointer:coarse) and (orientation:landscape) {
-  #slots {bottom:1vh}.slot {min-height:27px;font-size:.74rem}
-  #stick,#touchActions {bottom:10vh}
-  #stick {width:77px;height:77px}
-  #touchActions {width:190px;gap:2px}
-  #touchActions button {min-height:30px;font-size:.67rem}
-  #meters {bottom:calc(10vh + 84px);width:110px}
 }
 @media(max-height:560px) and (min-width:541px) {
   header {height:48px}.tools button {height:31px;width:31px}
@@ -298,4 +282,247 @@ progress::-moz-progress-bar {background:var(--gold)}
  #matrix {grid-template-columns:repeat(2,minmax(0,1fr))}
  #matrix canvas {object-fit:cover}
  #monitor {gap:8px}
+}
+/* The 3D canvas reaches the screen edges. Controls stay inside the phone insets. */
+:root {
+  --screen-h:100vh;--screen-w:100vw;
+  --safe-t:env(safe-area-inset-top,0px);--safe-b:env(safe-area-inset-bottom,0px);
+  --safe-l:env(safe-area-inset-left,0px);--safe-r:env(safe-area-inset-right,0px)
+}
+@supports (height:100dvh){:root {--screen-h:100dvh}}
+html,body {overscroll-behavior:none;-webkit-text-size-adjust:100%}
+#home,#world,#loading {height:var(--screen-h);width:100%;max-width:100%}
+.touch-mode,.touch-mode body {overflow:hidden}
+#home,#loading {padding:var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l)}
+#condition {display:contents}
+.tools .screenMode {display:none}
+.touch-mode .tools .screenMode {display:grid}
+.touch-mode #world {touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.touch-mode button {-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+.touch-mode #home {overflow-x:hidden;overflow-y:auto;--pad:clamp(13px,4vw,38px)}
+.touch-mode #home>* {flex-shrink:0}
+.touch-mode .hero {max-width:none}
+.touch-mode .brand {gap:9px;font-size:12px}
+.touch-mode .brand small {font-size:9px;letter-spacing:.15em}
+.touch-mode .tools {gap:6px}
+.touch-mode .tools button {width:39px;height:39px}
+.touch-mode .location {right:calc(var(--pad) + var(--safe-r));bottom:calc(9vh + 12px + var(--safe-b))}
+.touch-mode #network,.touch-mode #profileLabel {max-width:50%;letter-spacing:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.touch-mode dialog {max-width:calc(var(--screen-w) - var(--safe-l) - var(--safe-r) - 20px);max-height:calc(var(--screen-h) - var(--safe-b) - var(--safe-t) - 20px);overscroll-behavior:contain}
+.touch-mode .close {width:40px;height:40px}
+.touch-mode input,.touch-mode select {font-size:16px;min-width:0}
+.touch-mode #modalinner {padding:16px}
+.touch-mode #loadTitle {font-size:clamp(27px,7vmin,52px)}
+.touch-mode #loadInfo {font-size:13px}
+.touch-mode .loadbox {padding:5vh var(--pad)}
+.touch-mode #hud {
+  --size:clamp(46px,13vmin,62px);--joy:clamp(96px,29vmin,144px);
+  --slot:clamp(40px,min(12vmin,12.7vw),50px);--space:clamp(4px,1.4vmin,8px);
+  --base:calc(var(--slot) + 19px);--tool:clamp(38px,11vmin,46px);
+  --glass:linear-gradient(140deg,#25332e91,#0c120f99);
+  inset:calc(var(--safe-t) + 9px) calc(var(--safe-r) + 12px) calc(var(--safe-b) + 9px) calc(var(--safe-l) + 12px);
+  width:auto;height:auto
+}
+.touch-mode #condition {display:grid;gap:6px;position:absolute;left:0;top:0;max-width:48%}
+.touch-mode #mission,.touch-mode #meters {position:static;max-width:100%;width:auto}
+.touch-mode #mission {padding:2px 7px 4px;line-height:1.25;font-size:12px}
+.touch-mode #mission small {font-size:10px}
+.touch-mode #mission strong {max-width:32ch}
+.touch-mode #meters {display:flex;gap:11px;max-width:188px}
+.touch-mode .meter {flex:1;gap:3px;font-size:10px;line-height:1.1;align-items:center;padding:0;min-width:0}
+.touch-mode .meter:nth-child(2) {flex:1.6}
+.touch-mode .meter strong {font-size:10px}
+.touch-mode .meter progress {height:3px;margin:0;background:#53605b80}
+.touch-mode .meter:last-child progress::-webkit-progress-value {background:#8fb4a4}
+.touch-mode .meter:last-child progress::-moz-progress-bar {background:#8fb4a4}
+.touch-mode #teambar {top:calc(var(--tool) + 5px);right:0;font-size:10px;line-height:1.25;max-width:43%;padding:3px 5px}
+.touch-mode #teambar>div {white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.touch-mode #compass,.touch-mode #observer {font-size:11px;max-width:51%;background:#0a110f94;padding:3px 6px;width:max-content}
+.touch-mode #compass {top:15%}
+.touch-mode #observer {top:30%}
+.touch-mode #chatlog {max-width:34%;bottom:auto;top:27%;font-size:11px;max-height:21%;overflow:hidden}
+.touch-mode #prompt {top:60%;max-width:48%;padding:0;font-size:12px;line-height:1.15;display:flex;align-items:center}
+.touch-mode #prompt:empty {display:none}
+.touch-mode #prompt button {pointer-events:auto;padding:7px;min-height:40px;line-height:1.2;touch-action:none}
+.touch-mode #prompt .cycle {margin:0}
+.touch-mode #slots,.padTools {position:absolute;left:50%;bottom:0;transform:translateX(-50%);display:flex;gap:var(--space);width:auto}
+.touch-mode #slots .slot,.padTools button {width:var(--slot);height:var(--slot);min-width:0;max-width:none;flex:none}
+.touch-mode #slots .slot {display:grid;place-items:center;position:relative;font-size:14px;padding:0;background:var(--glass);border-radius:6px;touch-action:none}
+.touch-mode #slots .slot.active {background:linear-gradient(135deg,#6e5b3c99,#3126168a);color:#f3daa3}
+.touch-mode .slot small {position:absolute;left:4px;top:2px;font:10px Consolas,monospace;margin:0}
+.touch-mode .slot i {width:21px;height:21px;margin-top:3px}
+#touch,#touchActions {position:absolute;inset:0;pointer-events:none}
+#touch button,#stick {pointer-events:auto;touch-action:none;color:#ebece2;border:1px solid #c6d1c16b;
+  text-shadow:0 1px 3px #000;background:var(--glass);box-shadow:inset 0 0 0 2px #070d0b38,0 2px 5px #0003}
+#touch button {display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0;border-radius:50%;
+  font-size:10px;font-weight:600;line-height:1.05;letter-spacing:.01em}
+#touch button>* {pointer-events:none}
+#touch button i {width:clamp(19px,5.6vmin,26px);height:clamp(19px,5.6vmin,26px)}
+#touch button[aria-pressed=true],#touch .sprinting,#touch .talking {background:linear-gradient(150deg,#8872419e,#60451c85);border-color:#dabb7f;color:#f6dfa8}
+#touch button:active,#touch button.near {background:#dec28de8;color:#191b16;text-shadow:none;border-color:#ffedc9}
+#touch .tired {border-color:#de8769;color:#f6bb94}
+.padTop,.padLeft,.padRight {position:absolute;display:grid;gap:var(--space)}
+.padTop {right:0;top:0;grid-auto-flow:column}
+#touch .padTop button {width:var(--tool);height:var(--tool);border-radius:9px}
+#touch .padTop i {width:20px;height:20px}
+.padTop span {display:none}
+.padLeft {left:calc(var(--joy) * .84);bottom:calc(var(--base) + var(--joy) * .76)}
+.padRight {right:0;bottom:var(--base);grid-template-columns:repeat(3,var(--size));grid-template-rows:repeat(2,var(--size))}
+.padRight button,.padLeft button {width:var(--size);height:var(--size)}
+.padRight [data-touch=interact] {grid-area:1/2;border-color:#e0c186ac!important;color:#e3c78e}
+.padRight [data-touch=jump] {grid-area:1/3}
+.padRight [data-touch=light] {grid-area:2/1}
+.padRight [data-touch=use] {grid-area:2/2}
+.padRight [data-touch=crouch] {grid-area:2/3}
+.padTools {gap:calc(4 * var(--slot) + 5 * var(--space))}
+#touch .padTools button {border-radius:7px}
+#touch .padTools i {width:17px;height:17px}
+#stick {position:absolute;bottom:var(--base);left:2%;width:var(--joy);height:var(--joy);border-radius:50%;
+  background:radial-gradient(circle,transparent 48%,#c6d1c137 49% 50%,#1b272136 51% 63%,#82908148 64% 65%,#121a155c 66%)}
+#stick::before,#stick::after,#stick span::before,#stick span::after {content:"";position:absolute;top:5%;left:47%;width:6%;height:6%;border-top:1.5px solid #d5ddcbad;border-left:1.5px solid #d5ddcbad;transform:rotate(45deg)}
+#stick::after {top:87%;transform:rotate(225deg)}
+#stick span::before {top:46%;left:5%;transform:rotate(-45deg)}
+#stick span::after {top:46%;left:87%;transform:rotate(135deg)}
+#stick b {position:absolute;left:50%;top:50%;width:41%;height:41%;transform:translate(-50%,-50%);
+  border-radius:50%;border:1px solid #dce1cfa6;background:radial-gradient(circle at 35% 27%,#d6dcce70,#62746769);
+  box-shadow:inset 0 0 0 3px #16241c61,0 2px 8px #0006;transition:transform .1s;z-index:1;pointer-events:none}
+#stick.moving b {transition:none}
+#stick.running b {border-color:#fae3b6;background:#ac8a4db0}
+#stick.sprinting {border-color:#e3c68c}
+.touch-mode #monitor {inset:var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l)}
+.touch-mode .camControls kbd {display:none}
+.touch-mode .camControls button {min-height:39px;padding-inline:clamp(4px,1.35vw,14px)}
+.touch-mode .camControls [data-cam=prev],.touch-mode .camControls [data-cam=next],.touch-mode .camControls [data-cam=exit] {min-width:39px}
+.touch-mode .camControls [data-cam=prev],.touch-mode .camControls [data-cam=next] {font-size:17px}
+.touch-mode #toast {top:36%;bottom:auto;width:max-content;max-width:min(68vw,410px);padding:6px 10px;font-size:12px}
+.touch-mode #world[hidden]~#toast {bottom:calc(var(--safe-b) + 6vh);top:auto}
+
+@media (orientation:portrait){
+  .touch-mode #home .hero {margin-block:auto 0;padding:8px 0 clamp(12px,4vh,55px)}
+  .touch-mode #home .location {position:static;align-self:flex-start;margin:0 var(--pad) 14px}
+  .touch-mode h1 {font-size:clamp(43px,14.5vw,88px)}
+  .touch-mode .mainnav button {padding-inline:6px;min-width:0;flex:1;white-space:nowrap}
+  .touch-mode #hud {--base:calc(var(--slot) + clamp(29px,8vh,90px));--size:clamp(45px,14.1vw,68px);--joy:clamp(92px,29vw,150px)}
+  .touch-mode #condition {max-width:100%;top:calc(var(--tool) + 10px)}
+  .touch-mode #mission {max-width:55vw}
+  .touch-mode #meters {width:min(52vw,185px)}
+  .touch-mode #teambar {top:calc(var(--tool) + 10px);max-width:39%}
+  .touch-mode #compass {top:25%;max-width:83%}
+  .touch-mode #observer {top:32%;max-width:83%}
+  .touch-mode #prompt {max-width:85%;top:57%}
+  .touch-mode #chatlog {max-height:12%;top:31%;max-width:70%}
+  .touch-mode #handheld {inset:20% 3% 33%;padding:3vh 5vw}
+  .touch-mode #touch .padTop {left:0;grid-auto-flow:column;justify-content:end}
+  .touch-mode #touch .padTop .screenMode {position:absolute;left:0}
+  .touch-mode .padLeft {left:calc(var(--joy) * .65);bottom:calc(var(--base) + var(--joy) + 4px)}
+  .touch-mode #touch .padRight {row-gap:calc(var(--space) + 4px)}
+  .touch-mode #stick {left:3%}
+}
+@media (max-width:400px){
+  .touch-mode #home .brand {gap:5px;font-size:10px;letter-spacing:.17em}
+  .touch-mode #home .brand small {font-size:8px;letter-spacing:.08em}
+  .touch-mode .tools button {width:36px;height:36px}
+  .touch-mode .tools {gap:4px}
+  .touch-mode .mainnav button {font-size:12px}
+  .touch-mode .kicker {font-size:9px;letter-spacing:.06em}
+  .touch-mode #home footer {font-size:10px}
+  .touch-mode #monitor {padding:10px 7px}
+  .touch-mode .camControls button {font-size:10px}
+}
+@media (max-height:650px) and (orientation:portrait){
+  .touch-mode #home header {height:54px}
+  .touch-mode #home h1 {margin-top:13px}
+  .touch-mode #tagline {margin:9px 0 14px}
+  .touch-mode .subnav {margin-top:6px}
+  .touch-mode #hud {--base:calc(var(--slot) + 30px)}
+}
+@media (orientation:landscape){
+  .touch-mode #hud {--base:calc(var(--slot) + 12px)}
+  .touch-mode #condition {max-width:40%}
+  .touch-mode #compass {top:1%;max-width:30%}
+  .touch-mode #observer {top:21%}
+  .touch-mode #prompt {max-width:38%;top:63%}
+  .touch-mode #handheld {inset:14% 6%;padding:6vh 8vw}
+  .touch-mode #touch .padLeft {left:calc(2% + var(--joy) + 5px);bottom:calc(var(--base) + var(--joy) * .62)}
+  .touch-mode #stick {left:2%}
+}
+@media (orientation:landscape) and (min-width:740px){
+  .touch-mode #hud {--base:clamp(20px,8vh,76px)}
+}
+@media (orientation:landscape) and (max-height:570px){
+  .touch-mode #home header {height:48px}
+  .touch-mode #home .hero {padding:6px 0;margin:auto var(--pad)}
+  .touch-mode h1 {font-size:clamp(32px,12.5vh,64px);margin-top:7px}
+  .touch-mode #tagline {font-size:16px;margin:5px 0 12px}
+  .touch-mode .subnav {display:flex;gap:1.6vw;margin-top:7px}
+  .touch-mode .subnav button {font-size:11px;gap:4px;min-height:30px}
+  .touch-mode .mainnav button {height:41px;min-height:41px;flex:none;font-size:13px;min-width:132px;padding:5px 12px;gap:7px}
+  .touch-mode #home footer {min-height:32px}
+  .touch-mode #home .location {position:absolute;right:calc(var(--safe-r) + var(--pad));bottom:calc(var(--safe-b) + 47px);margin:0;max-width:29%;padding:7px;gap:6px;line-height:1.18}
+  .touch-mode .location strong {font-size:11px}
+  .touch-mode .locedit {display:none}
+  .touch-mode #modalinner {padding:12px 16px}
+  .touch-mode .dialoghead {padding-bottom:8px;margin-bottom:12px}
+  .touch-mode .dialoghead h2 {font-size:25px}
+  .touch-mode .dialoghead .eyebrow {display:none}
+  .touch-mode .stack {gap:9px}
+  .touch-mode .stack>.mapcard {min-height:62px}
+  .touch-mode .stack>.mapcard strong {font-size:16px}
+  .touch-mode #startform {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end}
+  .touch-mode #startform .field {gap:1px}
+  .touch-mode #startform .primary {min-height:42px;padding:5px}
+  .touch-mode .primary,.touch-mode .secondary {min-height:40px;padding:6px 12px}
+  .touch-mode #teambar {font-size:9px;max-width:34%}
+}
+@media (orientation:landscape) and (max-height:340px){
+  .touch-mode #hud {--joy:85px;--size:43px;--tool:36px;--slot:37px;--base:45px}
+  .touch-mode #home .location,.touch-mode #home .kicker {display:none}
+  .touch-mode #home header {height:43px}
+  .touch-mode #home #tagline {margin-bottom:5px;font-size:13px}
+  .touch-mode #home .subnav {margin-top:2px}
+  .touch-mode #home .hero {padding:2px 0}
+  .touch-mode #mission {font-size:10px}
+  .touch-mode #mission small {font-size:9px}
+  .touch-mode #touch .padLeft {left:calc(3% + var(--joy));bottom:calc(var(--base) + var(--joy) * .5)}
+  .touch-mode #prompt {max-width:33%;font-size:10px}
+  .touch-mode #prompt button {padding:4px}
+  .touch-mode #observer {top:28%}
+  .touch-mode #hud #teambar {line-height:1.05}
+  .touch-mode #touch button {font-size:9px}
+}
+.partyMenu {display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.partyMenu button {padding-inline:7px}
+.roomOptions {color:#bbbfae;font-size:.88rem;border-top:1px solid var(--line);padding-top:12px}
+.roomOptions summary {cursor:pointer}
+#roomOptions {padding-top:10px}
+.partyCode {display:flex;align-items:center;justify-content:space-between;gap:8px;border:1px solid #cdb38260;background:#0c130fc4;padding:12px 16px}
+.partyCode small {color:#c8b38b;font-size:10px;letter-spacing:.19em}
+.partyCode .code {display:block;user-select:all;font-size:clamp(23px,5vw,35px);line-height:1.25;letter-spacing:.16em}
+.partyCode button {font-size:13px;min-height:40px;padding:7px 10px}
+.roomCodeInput {font:600 26px/1.4 Consolas,monospace!important;letter-spacing:.27em;text-align:center}
+#loading {background-position:center;background-size:cover}
+#loading .loadbox {width:100%;max-width:none;padding:0 max(var(--pad),5vw) max(6vh,20px)}
+#loadInfo {overflow-wrap:anywhere}
+.loadLine {display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:clamp(14px,5vh,54px);font-size:.88rem;color:#ddd9c8}
+#loadPercent {font:600 20px/1.2 Consolas,monospace;letter-spacing:.06em}
+#loadBar {display:block;height:6px;margin:9px 0 12px}
+@media(max-width:420px){.partyCode {padding:9px}.partyCode button {max-width:90px}.partyMenu button {font-size:13px}}
+@media(max-height:400px){#loading .loadbox{padding-bottom:10px}#loadTip{font-size:11px}.loadLine{margin-top:10px}}
+@media(max-height:560px){
+  dialog:has(.partyCode) #modalinner {padding:12px 16px}
+  dialog:has(.partyCode) .dialoghead {margin-bottom:9px;padding-bottom:8px}
+  dialog:has(.partyCode) .eyebrow {display:none}
+  dialog:has(.partyCode) .stack {gap:7px}
+  .partyCode {padding:5px 12px}
+  .partyCode .code {font-size:25px}
+  .partyCode~.roster .row {padding:4px 0}
+}
+@media(max-height:420px) and (min-width:560px){
+  dialog:has(.partyCode) .stack {display:grid;grid-template-columns:1fr 1.1fr;align-items:center;column-gap:15px}
+  .partyCode {grid-column:1;grid-row:1}
+  .partyCode~.roster {grid-column:2;grid-row:1/3}
+  .partyCode~.partyMenu {grid-column:1/-1}
+  .partyCode~.primary,.partyCode~p {grid-column:1/-1}
+  .partyCode~.row {grid-column:1}
+  .partyCode button {max-width:84px}
 }

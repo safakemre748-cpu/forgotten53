@@ -92,6 +92,12 @@ export class Match{
     }
     if(d.a==='light'){p.lit=p.charge>0&&!p.lit;return;}
     if(d.a==='jump'){if(p.jump===0&&!p.crouch)p.vy=3.65;return;}
+    // The camera network works independently of the building's power circuit.
+    // Picking something up immediately beforehand must not cancel a monitor tap.
+    if(d.a==='interact'&&d.kind==='station'&&d.id==='camera'){
+      if(candidates(this.map,s,p).some(c=>c.kind==='station'&&c.id==='camera'))this.emit('camera',{},p.id);
+      return;
+    }
     const submitting=d.a==='interact'&&d.id==='keypad'&&d.kind==='station'&&typeof d.code==='string';
     if(s.time<p.cooldown&&!submitting)return;
     p.cooldown=s.time+.26;
@@ -164,8 +170,6 @@ export class Match{
       if(!d.code)return this.emit('keypad',{},p.id);
       if(!flags.clue||String(d.code)!==this.code)return this.note(p,'Kod kabul edilmedi. Nöbet defterini kontrol et.');
       flags.unlocked=true;this.emit('notice',{text:'Tahliye kilidi serbest. Çıkışa ilerleyin.'});
-    }else if(choice.id==='camera'){
-      this.emit('camera',{},p.id);
     }else if(choice.id==='exit'){
       if(!flags.unlocked)return this.note(p,'Manyetik kilit kapalı. Görev defterini kontrol et.');
       p.status='escaped';s.escaped++;this.release(p);this.emit('notice',{text:p.name+' güvenli alana ulaştı.'});this.finish();

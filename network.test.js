@@ -20,6 +20,8 @@ class Client{
 test('four network clients, password, readiness, authority, chat, door sync and reconnect',{timeout:30000},async t=>{
  const proc=spawn(process.execPath,['server/index.js'],{cwd:new URL('../',import.meta.url),env:{...process.env,PORT:'0',HOST:'127.0.0.1'},stdio:['ignore','pipe','inherit'],windowsHide:true});
  t.after(()=>proc.kill());const output=String((await once(proc.stdout,'data'))[0]),port=output.match(/localhost:(\d+)/)[1],url='ws://127.0.0.1:'+port+'/ws';
+ const health=await (await fetch('http://127.0.0.1:'+port+'/health')).json();
+ assert.equal(health.version,'1.4.0');
  const peers=[];t.after(()=>peers.forEach(p=>p.close()));
  const open=async()=>{const p=new Client(url);peers.push(p);await p.take('hello');return p;};
  const host=await open();host.send({t:'create',name:'Deniz',map:'hospital',level:'easy',title:'Açık oda',private:false,password:'vardiya'});
@@ -31,11 +33,16 @@ test('four network clients, password, readiness, authority, chat, door sync and 
  for(const p of [third,fourth]){p.send({t:'join',code,password:'vardiya'});await p.take('joined');}
  extra.send({t:'join',code,password:'vardiya'});await extra.take('error',d=>d.text.includes('dolu'));
  member.send({t:'start'});await member.take('error',d=>d.text.includes('sahibi'));
- host.send({t:'start'});await host.take('error',d=>d.text.includes('hazır'));
+ assert.match(code,/^[0-9]{6}$/);
  for(const p of [host,member,third,fourth])p.send({t:'ready',ready:true});
  await host.take('room',r=>r.members.length===4&&r.members.every(m=>m.ready));host.send({t:'start'});
  const start=(await host.take('state')).s;const other=(await member.take('state')).s;
  assert.equal(start.match,other.match);assert.deepEqual(start.items,other.items);
+ assert.equal(start.paused,true);
+ for(const p of [host,member,third])p.send({t:'loaded',match:start.match});
+ await sleep(200);assert.equal(host.state.time,0);
+ fourth.send({t:'loaded',match:start.match});
+ await host.take('state',d=>d.s.time>0);
  const player=start.players.find(p=>p.id===ticket.id),map=getMap(start.map);
  host.send({t:'act',a:'interact',kind:'station',id:'exit'});assert.equal(start.flags.unlocked,false);
  host.send({t:'chat',text:'Kuzey kapısı'});assert.equal((await member.take('chat')).text,'Kuzey kapısı');

@@ -21,7 +21,7 @@ let recordId='';
 const sound=new Soundscape();let socket,room=null,self='',s=null,view=null,page='',pages=[],rooms=[],chat=[],retry=0,joinCode='',code='',reward=0;
 let credential=storage.read('session',null,true),rebind='',toastTimer,loadingMatch='',failedMatch='',lastRender=0,lastHUD=0,drag=null,ending='';
 const standalone=Boolean(globalThis.forgottenSolo);
-let soloSession=null,localHosts=[],inviteHost='';
+let soloSession=null,party=null,joining=false,localHosts=[],inviteHost='';
 let muted=storage.read('muted',false),voice=null,crouch=false,selectedOption=0,wonkyLock=false;
 const keys=new Set(),invite=(new URL(location.href).searchParams.get('room')||'').toUpperCase().slice(0,6);
 function saveUser(){storage.write('profile',profile);storage.write('settings',settings);storage.write('muted',muted);home();}
@@ -38,6 +38,12 @@ function send(data,quiet=false){
     soloSession=globalThis.forgottenSolo(data,onMessage);
     return true;
   }
+  if(data.t==='create'||data.t==='join'){
+    if(party)return false;
+    joining=data.t==='join';openPage('connecting');
+    party=globalThis.forgottenParty(data,onMessage);return true;
+  }
+  if(party){party.handle(data);return true;}
   if(!soloSession)return false;
   soloSession.handle(data);return true;
  }
@@ -52,7 +58,7 @@ function home(){
  $('audioBtn').setAttribute('aria-pressed',String(!muted));$('audioBtn').style.opacity=muted?'.5':'1';
 }
 function connection(on){$('network').innerHTML='<b></b> '+(on?'Sunucu çevrim içi':'Yeniden bağlanılıyor');$('network').classList.toggle('online',on);}
-function data(){return {profile,settings,stats,room,self,state:s,rooms,invite,joinCode,chat,code,reward,standalone,recordId,localHosts,inviteHost};}
+function data(){return {profile,settings,stats,room,self,state:s,rooms,invite,joinCode,chat,code,reward,standalone,joining,recordId,localHosts,inviteHost};}
 function paint(){
  if(!page)return;const div=$('modalinner');div.innerHTML=content(page,data());if(!modal.open)modal.showModal();
  if(page==='board'&&view)drawPlan(view.map,s,self);
@@ -69,6 +75,7 @@ function closePage(resume=true){page='';pages=[];rebind='';$('modalNotice').text
  if(resume&&view&&s?.phase==='playing'&&room?.solo)send({t:'pause',on:false},true);
 }
 function back(){if(rebind){rebind='';paint();return;}
+ if(page==='connecting'){dispatch('cancelConnect');return;}
  if(page==='lobby'||page==='result')return;
  if(pages.length){page=pages.pop();paint();return;}
  if(room&&!view&&room.phase==='lobby'){openPage('lobby',false);return;}closePage();if(view)lockMouse();
@@ -83,7 +90,7 @@ function resetGame(){
  sound.tick({dt:0,playing:false});home();
 }
 function cleanup(){
- soloSession?.dispose();soloSession=null;
+ soloSession?.dispose();soloSession=null;party?.dispose();party=null;
  resetGame();room=null;self='';credential=null;chat=[];storage.write('session',null,true);
 }
 function inviteLink(){
@@ -108,14 +115,14 @@ function ensureVoice(){
 function speak(){if(!settings.mic){toast('Bas-konuş için Ayarlar bölümünde mikrofonu etkinleştir.');return;}if(!room||room.solo)return toast('Sesli sohbet ekip odasında kullanılabilir.');ensureVoice().press();}
 function connect(){
  if(standalone){
-  $('network').innerHTML='<b></b> Tek oyunculu · Çevrim dışı';
+  $('network').innerHTML='<b></b> 1–4 oyuncu · Oda koduyla katıl';
   $('network').classList.add('online');
   return;
  }
  socket=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws');
  socket.onopen=()=>{
   retry=0;connection(true);
-  if(credential)send({t:'resume',...credential});
+  if(credential&&(!invite||room||credential.code===invite))send({t:'resume',...credential});
   else if(invite&&!room&&!page){joinCode=invite;openPage('join');}
   else if(!room&&!page&&new URL(location.href).searchParams.has('multi')){
     history.replaceState(null,'',location.pathname);openPage('multi');
@@ -126,9 +133,13 @@ function connect(){
  socket.onerror=()=>{};socket.onmessage=e=>{let d;try{d=JSON.parse(e.data);}catch{return;}onMessage(d);};
 }
 function onMessage(d){
+ if(d.t==='partyError'){
+  const again=joining;cleanup();openPage('multi');if(again)openPage('join');toast(d.text);return;
+ }
+ if(d.t==='ended'){cleanup();toast('Oda sahibi odadan ayrıldı.');return;}
  if(d.t==='error'){toast(d.text);return;}
  if(d.t==='expired'){cleanup();toast('Oda süresi doldu. Yeni bir oda açabilirsin.');return;}
- if(d.t==='joined'){self=d.id;credential={id:d.id,code:d.code,token:d.token};storage.write('session',credential,true);return;}
+ if(d.t==='joined'){self=d.id;if(standalone)return;credential={id:d.id,code:d.code,token:d.token};storage.write('session',credential,true);if(invite)history.replaceState(null,'',location.pathname);return;}
  if(d.t==='left'){cleanup();return;}
  if(d.t==='reset'){resetGame();return;}
  if(d.t==='list'){rooms=d.rooms;if(page==='servers')paint();return;}
@@ -152,23 +163,56 @@ function onMessage(d){
   if(s.flags.archive&&!stats.archive.includes(s.map)){stats.archive.push(s.map);storage.write('stats',stats);}
   if(view){view.set(s);voice?.setRoster(self,s.players);}
   else if(loadingMatch!==s.match&&failedMatch!==s.match)launch(s);
-  if(s.phase!=='playing'&&ending!==s.match&&view)endGame();
+  if(s.phase!=='playing'&&ending!==s.match&&view&&!loadingMatch)endGame();
  }
 }
 async function launch(initial){
- const match=initial.match;loadingMatch=match;closePage(false);$('home').hidden=true;$('world').hidden=true;
- const loading=$('loading');loading.hidden=false;loading.style.backgroundImage=`linear-gradient(0deg,#09100ff0,#10141255),url(${assetUrl(initial.map+'.jpg')})`;
+ const match=initial.match;loadingMatch=match;closePage(false);idle();$('home').hidden=true;$('world').hidden=true;
+ const loading=$('loading'),bar=$('loadBar'),percent=$('loadPercent'),stage=$('loadStage');
+ loading.hidden=false;loading.style.backgroundImage=`linear-gradient(0deg,#050a09fa 0%,#08100ed1 18%,#0b101122 75%),url("${assetUrl(initial.map+'.jpg')}")`;
  $('loadTitle').textContent=getMap(initial.map).name;$('loadInfo').textContent=initial.players.map(q=>q.name).join(' · ');
- $('loadTip').textContent=touch?'Haritadaki O işaretine git. Ofis’teki bilgisayara yaklaş ve Etkileş’e dokun. Kameralar elektriksiz çalışır.':'Tab · Haritadaki O işaretine git. Ofis bilgisayarında E ile kameraları aç. Elektrik gerekmez.';$('loadBar').value=1;
+ $('loadTip').textContent=touch?'Ofis’teki bilgisayara yaklaş ve Etkileş’e dokun. Kameralar elektriksiz çalışır.':'Tab ile haritayı aç. Ofis bilgisayarında E ile kameraları izle.';
+ const current=()=>loadingMatch===match&&s?.match===match;
+ const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+ function show(n){bar.value=n;percent.textContent='%'+n;}
+ async function progress(goal,label,ms){
+  if(!current())return;
+  stage.textContent=label;
+  const from=bar.value,begin=performance.now();
+  while(current()&&bar.value<goal){
+   const fraction=Math.min(1,(performance.now()-begin)/ms);
+   show(Math.floor(from+(goal-from)*fraction));
+   if(fraction<1)await delay(16);
+  }
+ }
+ show(0);stage.textContent='Konuma bağlanılıyor';
  if(room?.solo)send({t:'pause',on:true},true);
  try{
-  const {GameView}=await import('./view.js');$('loadBar').value=2;await GameView.load();
-  if(loadingMatch!==match)return;$('loadBar').value=3;await new Promise(requestAnimationFrame);if(loadingMatch!==match)return;
-  view=new GameView($('game'),s,self,settings,sound);$('loadBar').value=4;loading.hidden=true;$('world').hidden=false;view.resize();loadingMatch='';
+  await delay(140);if(!current())return;
+  const [{GameView}]=await Promise.all([import('./view.js'),progress(18,'Konum hazırlanıyor',320)]);
+  if(!current())return;
+  await Promise.all([GameView.load(),progress(60,'Karakterler ve ekipman yükleniyor',620)]);
+  if(!current())return;
+  stage.textContent='Harita kuruluyor';await delay(30);if(!current())return;
+  view=new GameView($('game'),s,self,settings,sound);
   pad.team(!room?.solo);
+  await progress(84,'Işıklar ve kameralar hazırlanıyor',380);if(!current())return;
+  view.render(.016,false);
+  await progress(96,'Sahne hazır',240);if(!current())return;
+  if(!room?.solo&&s.paused){
+    stage.textContent='Diğer oyuncular bekleniyor';
+    send({t:'loaded',match});
+    while(current()&&s.paused&&s.phase==='playing')await delay(70);
+  }
+  if(!current())return;
+  await progress(100,'Maç başlıyor',160);await delay(220);if(!current())return;
+  loading.hidden=true;$('world').hidden=false;view.resize();loadingMatch='';
   if(room?.solo)send({t:'pause',on:false},true);
   if(s.phase!=='playing')endGame();else toast(touch?'Soldan yürü, sağda kaydırarak bak. Koşmak için kolu ileri it.':'Sahneye tıkla · WASD ile yürü · Tab ile krokiyi aç.');
- }catch(e){console.error(e);failedMatch=match;send({t:'leave'},true);cleanup();toast('3B sahne açılamadı. WebGL 2 destekli bir tarayıcıda donanım hızlandırmayı etkinleştir.');}
+ }catch(e){
+  if(!current())return;
+  console.error(e);failedMatch=match;send({t:'leave'},true);cleanup();toast('3B sahne açılamadı. WebGL 2 destekli bir tarayıcıda donanım hızlandırmayı etkinleştir.');
+ }
 }
 function endGame(){
  ending=s.match;const p=s.players.find(q=>q.id===self);
@@ -222,6 +266,26 @@ function used(){if(view?.feed>=0)cameraControl('exit');else if(view?.night)view.
 function dispatch(id){
  switch(id){
  case 'back':back();return;
+ case 'cancelConnect':{
+  const again=joining;cleanup();openPage('multi');if(again)openPage('join');return;
+ }
+ case 'hostNow':{
+  const options=$('roomOptions');
+  profile.name=options.querySelector('[name=name]').value.trim()||'Araştırmacı';
+  profile.map=options.querySelector('[name=map]').value;
+  profile.level=options.querySelector('[name=level]').value;
+  saveUser();send({...profile,t:'create',solo:false});return;
+ }
+ case 'copyCode':{
+  const manual=()=>{
+    const code=$('modalinner').querySelector('.code'),range=document.createRange();
+    range.selectNodeContents(code);const selection=getSelection();selection.removeAllRanges();selection.addRange(range);
+    toast('Oda kodu seçildi. Kopyalayabilirsin.');
+  };
+  if(navigator.clipboard?.writeText)navigator.clipboard.writeText(room.code).then(()=>toast('Oda kodu kopyalandı.')).catch(manual);
+  else manual();
+  return;
+ }
  case 'resume':closePage();lockMouse();return;
  case 'leave':if(!send({t:'leave'},true))cleanup();return;
  case 'ready':send({t:'ready',ready:!room?.members.find(p=>p.id===self)?.ready});return;
@@ -237,7 +301,7 @@ function dispatch(id){
   return;
  }
  case 'rematch':{
-  if(standalone){cleanup();send({...profile,t:'create',solo:true});}
+  if(standalone&&room?.solo){cleanup();send({...profile,t:'create',solo:true});}
   else send({t:'rematch'});
   return;
  }
@@ -266,19 +330,9 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('submit',e=>{
  const form=e.target;e.preventDefault();unlock();const d=Object.fromEntries(new FormData(form));
- if(form.id==='serverform'){
-  const value=d.server.trim();
-  try{
-   const url=new URL(/^https?:\/\//i.test(value)?value:'http://'+value);
-   if(!['http:','https:'].includes(url.protocol)||url.username||url.password||!url.hostname)throw Error();
-   if(!url.searchParams.has('room'))url.searchParams.set('multi','1');
-   location.assign(url.href);
-  }catch{toast('Sunucu adresini veya davet bağlantısını kontrol et.');}
-  return;
- }
  if(form.id==='startform'||form.id==='joinform'){profile.name=String(d.name).trim()||'Araştırmacı';if(d.map)profile.map=d.map;if(d.level)profile.level=d.level;saveUser();}
  if(form.id==='startform')send({...profile,...d,t:'create',solo:page==='solo',private:d.privacy!=='public'});
- if(form.id==='joinform')send({...profile,...d,t:'join',code:d.code.trim().toUpperCase()});
+ if(form.id==='joinform'){joinCode=d.code.trim().toUpperCase();send({...profile,...d,t:'join',code:joinCode});}
  if(form.id==='chatform'&&d.text.trim()){send({t:'chat',text:d.text});form.reset();form.elements.text.focus();}
  if(form.id==='codeform'){back();action('interact',{kind:'station',id:'keypad',code:d.code});}
 });
@@ -303,7 +357,7 @@ function control(name){
 document.addEventListener('keydown',e=>{
  if(rebind){e.preventDefault();if(e.code==='Escape'){rebind='';paint();return;}if(Object.entries(settings.keys).some(([k,v])=>v===e.code&&k!==rebind)){toast('Bu tuş başka bir eyleme atanmış.');return;}settings.keys[rebind]=e.code;saveUser();rebind='';paint();return;}
  if(modal.open){if(page==='board'&&e.code===settings.keys.board){e.preventDefault();back();}return;}
- if(!view)return;const id=Object.keys(settings.keys).find(k=>settings.keys[k]===e.code);
+ if(!view||loadingMatch)return;const id=Object.keys(settings.keys).find(k=>settings.keys[k]===e.code);
  if(view.feed>=0){
   const cmd=e.code==='Escape'||id==='use'?'exit':e.code==='ArrowLeft'?'prev':
     e.code==='ArrowRight'||id==='interact'?'next':id==='light'?'ir':id==='board'?'grid':
@@ -335,7 +389,7 @@ fitDisplay(()=>{
 });
 setInterval(()=>{
  const joy=pad.axes;
- if(!view||s?.phase!=='playing')return;
+ if(!view||loadingMatch||s?.phase!=='playing')return;
  const down=k=>keys.has(settings.keys[k])?1:0,allow=!modal.open&&view.feed<0&&view.me.hidden==null;
  send({t:'input',f:allow?clamp(down('forward')-down('back')+joy.f,-1,1):0,s:allow?clamp(down('right')-down('left')+joy.s,-1,1):0,
   yaw:view.yaw,pitch:view.pitch,run:allow&&!!(down('run')||joy.run),crouch},true);
@@ -377,7 +431,7 @@ function hud(){
  else if(p.safe>s.time)observer.textContent='Koruma · '+Math.ceil(p.safe-s.time)+' sn';
  else observer.textContent='';
 }
-function frame(now){requestAnimationFrame(frame);if(!view||document.hidden)return;const elapsed=now-lastRender;if(elapsed+1<1000/settings.fps)return;
+function frame(now){requestAnimationFrame(frame);if(!view||loadingMatch||document.hidden)return;const elapsed=now-lastRender;if(elapsed+1<1000/settings.fps)return;
  lastRender=now;view.render(Math.min(.1,elapsed/1000),!modal.open);if(now-lastHUD>125){hud();lastHUD=now;}}
 home();$('toast').hidden=true;soundLevel();if(!standalone)prepareInvite();connect();requestAnimationFrame(frame);
 

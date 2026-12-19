@@ -102,7 +102,7 @@ export class SecurityDesk{
       renderer.render(scene,camera);
       out.getContext('2d',{alpha:false}).drawImage(canvas,0,canvas.height-h,w,h,0,0,out.width,out.height);
     }finally{
-      renderer.setScissorTest(false);renderer.setViewport(0,0,innerWidth,innerHeight);
+      renderer.setScissorTest(false);renderer.setViewport(0,0,canvas.clientWidth,canvas.clientHeight);
     }
     this.cursor=(index+1)%this.cameras.length;
   }

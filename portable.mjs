@@ -9,7 +9,7 @@ const assets={},imports={};
 const asModule=js=>'data:text/javascript;base64,'+Buffer.from(js).toString('base64');
 const mime={'.glb':'model/gltf-binary','.wav':'audio/wav','.jpg':'image/jpeg','.png':'image/png'};
 const modules=entries.filter(f=>f.endsWith('.js')).map(f=>'public/'+f.replaceAll('\\','/'));
-modules.push('server/game.js','tools/solo.js');
+modules.push('server/game.js','tools/solo.js','tools/party.js');
 const moduleName=id=>'forgotten/'+id;
 for(const file of modules){
   const raw=await source(file);
@@ -43,7 +43,7 @@ for(const entry of entries){
   assets[file.slice(7)]={type,bytes:buffer.toString('base64')};
 }
 const style=(await source('public/style.css')).replace("url('/assets/hospital.jpg')","none");
-const license=await source('public/vendor/LICENSE');
+const license=await source('public/vendor/LICENSE')+'\n\nPeerJS 1.5.5\n'+await source('public/vendor/peerjs-LICENSE.txt');
 const bootstrap=`<script>
   globalThis.forgottenAssets=Object.create(null);
   for(const [file,asset] of Object.entries(${JSON.stringify(assets)})){
@@ -54,7 +54,9 @@ const bootstrap=`<script>
 </script>
 <script type="module">
   import {startSolo} from 'forgotten/tools/solo.js';
+  import {startParty} from 'forgotten/tools/party.js';
   globalThis.forgottenSolo=startSolo;
+  globalThis.forgottenParty=startParty;
   await import('forgotten/public/app.js');
 </script>`;
 const html=(await source('public/index.html'))
@@ -62,7 +64,7 @@ const html=(await source('public/index.html'))
   .replace(/<script type="importmap">.*?<\/script>/,()=>'<script type="importmap">'+JSON.stringify({imports})+'</script>')
   .replace('<script type="module" src="/app.js"></script>',()=>bootstrap)
   .replace('</head>',()=>'\n<!--\n'+license+'\n-->\n</head>');
-const output=process.argv[2]||path.join(root,'The-Forgotten-1.2.html');
+const output=process.argv[2]||path.join(root,'index.html');
 await writeFile(output,html,'utf8');
-console.log('Tek oyunculu HTML oluşturuldu. '+output);
+console.log('Tek ve çok oyunculu HTML oluşturuldu. '+output);
 

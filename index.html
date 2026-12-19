@@ -5,7 +5,7 @@
 <script type="importmap">{"imports":{"three":"/vendor/three.module.min.js","three/addons/":"/vendor/"}}</script></head>
 <body><main id="home">
 <div id="backdrop"></div><div class="mist"></div><div class="shade"></div>
-<header><div class="brand"><span class="mark"><b></b></span><div>SAHA ARŞİVİ<small>THE FORGOTTEN · 1.3</small></div></div>
+<header><div class="brand"><span class="mark"><b></b></span><div>SAHA ARŞİVİ<small>THE FORGOTTEN · 1.4</small></div></div>
 <div class="tools"><button class="screenMode" data-go="fullscreen" aria-label="Tam ekran" title="Tam ekran"><i data-i="expand"></i></button><button data-go="audio" id="audioBtn" aria-label="Sesi aç veya kapat" title="Ses"><i data-i="volume"></i></button><button data-go="settings" aria-label="Ayarlar" title="Ayarlar"><i data-i="settings"></i></button></div></header>
 <section class="hero"><div class="kicker"><span></span>1–4 OYUNCU <em>/</em> HAYATTA KALMA KORKUSU</div>
 <h1><small>THE</small>FORGOTTEN</h1><p id="tagline">Gece vardiyası hiç bitmedi.</p>
@@ -30,7 +30,7 @@
   <button data-cam="exit">Çık <kbd>Q</kbd></button>
  </div>
 </section></section>
-<section id="loading" hidden><div class="loadbox"><div class="kicker">SAHA BAĞLANTISI</div><h2 id="loadTitle"></h2><p id="loadInfo"></p><progress id="loadBar" max="4" value="0"></progress><p class="muted" id="loadTip"></p></div></section>
+<section id="loading" hidden><div class="loadbox"><div class="kicker">SAHA BAĞLANTISI</div><h2 id="loadTitle"></h2><p id="loadInfo"></p><div class="loadLine"><span id="loadStage">Hazırlanıyor</span><output id="loadPercent">%0</output></div><progress id="loadBar" max="100" value="0" aria-label="Yükleme"></progress><p class="muted" id="loadTip"></p></div></section>
 <dialog id="modal"><div id="modalinner"></div><div id="modalNotice" role="status"></div></dialog><div id="toast" role="status" aria-live="polite"></div>
 <script type="module" src="/app.js"></script></body></html>
 
